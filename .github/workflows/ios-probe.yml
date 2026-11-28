@@ -1,9 +1,23 @@
 name: iOS accessory probe build
 on:
   push:
-    paths: ['ios/**', '.github/workflows/ios-probe.yml']
+    paths:
+      - 'ios/**'
+      - 'src/zink_probe/jobs/**'
+      - 'src/zink_probe/__init__.py'
+      - 'src/zink_probe/capabilities.py'
+      - 'src/zink_probe/probe.py'
+      - 'src/zink_probe/protocol.py'
+      - '.github/workflows/ios-probe.yml'
   pull_request:
-    paths: ['ios/**', '.github/workflows/ios-probe.yml']
+    paths:
+      - 'ios/**'
+      - 'src/zink_probe/jobs/**'
+      - 'src/zink_probe/__init__.py'
+      - 'src/zink_probe/capabilities.py'
+      - 'src/zink_probe/probe.py'
+      - 'src/zink_probe/protocol.py'
+      - '.github/workflows/ios-probe.yml'
   workflow_dispatch:
 permissions:
   contents: read
@@ -107,7 +121,8 @@ jobs:
           xcodebuild -project ios/BLEOnlyProbe/BLEOnlyProbe.xcodeproj
           -scheme BLEOnlyProbe -destination 'generic/platform=iOS'
           -derivedDataPath build/ios-ble-pilot CODE_SIGNING_ALLOWED=NO
-          ZINK_BLE_PILOT_CONDITION=ZINK_EXPERIMENTAL_BLE_PRINT build
+          ZINK_BLE_PILOT_CONDITION=ZINK_EXPERIMENTAL_BLE_PRINT
+          ZINK_BLE_APP_NAME='Select BLE Pilot' build
       - name: Verify isolated linkage and app-only pilot
         run: |
           python3 - <<'PY'
@@ -116,6 +131,8 @@ jobs:
           from pathlib import Path
           for variant in ('ble-only', 'ble-pilot'):
               app = Path(f'build/ios-{variant}/Build/Products/Debug-iphoneos/BLEOnlyProbe.app')
+              expected_name = 'Select BLE Pilot' if variant == 'ble-pilot' else 'Select BLE Check'
+              assert plistlib.loads((app / 'Info.plist').read_bytes())['CFBundleDisplayName'] == expected_name
               for bundle, executable in [(app, 'BLEOnlyProbe'), (app / 'PlugIns/BLEOnlyShare.appex', 'BLEOnlyShare')]:
                   info = plistlib.loads((bundle / 'Info.plist').read_bytes())
                   assert info['NSBluetoothAlwaysUsageDescription']
@@ -132,6 +149,44 @@ jobs:
                       assert (label in compiled) == app_pilot, (variant, bundle, label)
           print('Both variants use CoreBluetooth alone. Only the opted-in main app contains the print UI.')
           PY
+      - name: Package unsigned iPhone builds
+        run: |
+          bash ios/ci/archive-app.sh \
+            build/ios-probe/Build/Products/Debug-iphoneos/SelectAccessoryProbe.app SelectShare \
+            build/ios-artifacts/ios-select-accessory-probe-unsigned.zip
+          bash ios/ci/archive-app.sh \
+            build/ios-ble-only/Build/Products/Debug-iphoneos/BLEOnlyProbe.app BLEOnlyShare \
+            build/ios-artifacts/ios-select-ble-check-unsigned.zip
+          bash ios/ci/archive-app.sh \
+            build/ios-ble-pilot/Build/Products/Debug-iphoneos/BLEOnlyProbe.app BLEOnlyShare \
+            build/ios-artifacts/ios-select-ble-pilot-experimental-unsigned.zip
+      - name: Upload unsigned Select Accessory Probe
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-select-accessory-probe-unsigned
+          path: build/ios-artifacts/ios-select-accessory-probe-unsigned.zip
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+          overwrite: true
+      - name: Upload unsigned read-only BLE Check
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-select-ble-check-unsigned
+          path: build/ios-artifacts/ios-select-ble-check-unsigned.zip
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+          overwrite: true
+      - name: Upload unsigned experimental BLE Pilot
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-select-ble-pilot-experimental-unsigned
+          path: build/ios-artifacts/ios-select-ble-pilot-experimental-unsigned.zip
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+          overwrite: true
   pilot-ui:
     runs-on: macos-latest
     steps:
@@ -150,8 +205,27 @@ jobs:
           else:
               sys.exit("No iPhone simulator is available")
           ')"
+          printf 'ZINK_CI_SIMULATOR_ID=%s\n' "$simulator" >> "$GITHUB_ENV"
           xcrun simctl bootstatus "$simulator" -b
           xcodebuild -project ios/BLEOnlyProbe/BLEOnlyProbe.xcodeproj \
             -scheme BLEOnlyProbe -destination "platform=iOS Simulator,id=$simulator" \
             -derivedDataPath build/ios-pilot-ui -parallel-testing-enabled NO \
-            CODE_SIGNING_ALLOWED=NO ZINK_BLE_PILOT_CONDITION=ZINK_EXPERIMENTAL_BLE_PRINT test
+            CODE_SIGNING_ALLOWED=NO ZINK_BLE_PILOT_CONDITION=ZINK_EXPERIMENTAL_BLE_PRINT \
+            ZINK_BLE_APP_NAME='Select BLE Pilot' test
+      - name: Verify and package the tested Simulator app
+        run: |
+          archive=build/ios-artifacts/ios-select-ble-pilot-experimental-simulator.zip
+          bash ios/ci/archive-app.sh \
+            build/ios-pilot-ui/Build/Products/Debug-iphonesimulator/BLEOnlyProbe.app BLEOnlyShare "$archive"
+          ditto -x -k "$archive" build/ios-pilot-smoke
+          xcrun simctl install "$ZINK_CI_SIMULATOR_ID" build/ios-pilot-smoke/BLEOnlyProbe.app
+          xcrun simctl launch "$ZINK_CI_SIMULATOR_ID" org.qayshp.zink.BLEOnlyProbe
+      - name: Upload experimental BLE Pilot Simulator build
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-select-ble-pilot-experimental-simulator
+          path: build/ios-artifacts/ios-select-ble-pilot-experimental-simulator.zip
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+          overwrite: true

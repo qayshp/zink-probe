@@ -54,6 +54,38 @@ The Python used for `venv` must be 3.11+. The older Apple-provided Python 3.9 is
 insufficient. For the initial development machine, `/opt/homebrew/bin/python3.14`
 was used explicitly.
 
+## GitHub Actions builds
+
+Open a successful workflow run and scroll to **Artifacts**. Build downloads
+are kept for 14 days. Use **Run workflow** to request a fresh build.
+
+| Platform | Portable CLI artifact | Native queue artifact |
+| --- | --- | --- |
+| macOS | `zink-probe-wheel-macos-latest` | `zink-ipp-macos-arm64`, `zink-ipp-macos-x64` |
+| Linux | `zink-probe-wheel-ubuntu-latest` | `zink-ipp-linux-x64`, `zink-ipp-linux-arm64` |
+| Windows | `zink-probe-wheel-windows-latest` | `zink-ipp-windows-x64` |
+
+The **Portable core** workflow publishes the Python wheel tested on each
+platform. The wheel works with Python 3.11 or newer. Install the downloaded
+`.whl` with `python -m pip install`, adding `[images]` for photo preparation
+and `[images,macos]` or `[images,linux]` for the corresponding Bluetooth
+dependencies. [Portable core runs](https://github.com/qayshp/zink-probe/actions/workflows/ci.yml)
+
+The **Native IPP queue** workflow runs capture tests and builds the queue
+frontend. Extract the `.tar.gz` inside the macOS or Linux download to preserve
+the executable permissions. These binaries target macOS 26 and Ubuntu 24.04
+with their native runtime libraries. The Windows download contains the x64
+EXE and runtime DLLs. Queue setup and platform requirements are documented
+separately. [Native queue runs](https://github.com/qayshp/zink-probe/actions/workflows/native-queue.yml) ·
+[macOS/Linux queue guide](POSIX_PRINT_QUEUE.md) · [Windows queue guide](WINDOWS_PRINT_QUEUE.md)
+
+The **iOS accessory probe build** workflow builds the Accessory Probe, BLE Check,
+and opt-in experimental BLE Pilot with their Share extensions. Device builds
+are unsigned and need Xcode signing and provisioning for a physical iPhone.
+The experimental BLE Pilot also has a separate simulator download.
+[iOS build runs](https://github.com/qayshp/zink-probe/actions/workflows/ios-probe.yml) ·
+[iOS targets and local signing](ios/README.md)
+
 ## Offline image preparation
 
 The [unified `zink` CLI](UNIFIED_CLI.md) now provides `prepare`, `plan`, `show`,
