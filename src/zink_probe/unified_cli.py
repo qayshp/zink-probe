@@ -8,7 +8,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid4
 
-from . import prepare_cli
+from . import prepare_cli, update_cli
 from .jobs import FramedSession, JobEngine, JobJournal
 from .jobs.adapter_checks import device_id, positive_seconds, run_checks
 from .jobs.backends import resolve_transport, stream_factory
@@ -48,6 +48,9 @@ def parser():
         "prepare", help="Offline EXIF/sRGB preparation and fit/fill previews"
     )
     prepare_cli.add_arguments(prepare)
+    update_cli.add_arguments(
+        commands.add_parser("update", help="Check, download or install CLI updates")
+    )
     plan = commands.add_parser(
         "plan", help="Offline: snapshot a prepared bundle as one stable job"
     )
@@ -217,6 +220,8 @@ def _result_code(result):
 
 
 def _execute(args, output):
+    if args.command == "update":
+        return update_cli.run(args, output)
     if args.command == "plan":
         intent, _ = create_plan(
             args.bundle,

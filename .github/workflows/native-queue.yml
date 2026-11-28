@@ -141,11 +141,17 @@ jobs:
             $hash = Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256
             [pscustomobject]@{ Path = [System.IO.Path]::GetRelativePath($runtime, $_.FullName).Replace('\', '/'); Hash = $hash.Hash }
           } | ConvertTo-Json | Set-Content native-dist/SHA256.json
+      - name: Package the Windows runtime for downloads and releases
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path logs | Out-Null
+          Compress-Archive -Path native-dist/* -DestinationPath logs/zink-ipp-windows-x64.zip
+          Expand-Archive -LiteralPath logs/zink-ipp-windows-x64.zip -DestinationPath logs/windows-runtime
       - name: Exercise the real IPP listener and raster pipeline without Bluetooth
         shell: pwsh
         run: |
           python -m pip install '.[images]'
-          python native/smoke.py native-dist/zink-ipp.exe logs/native-smoke
+          python native/smoke.py logs/windows-runtime/zink-ipp.exe logs/native-smoke
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Upload native capture evidence
         if: always()
@@ -158,6 +164,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: zink-ipp-windows-x64
-          path: native-dist/
+          path: logs/zink-ipp-windows-x64.zip
+          compression-level: 0
           if-no-files-found: error
           retention-days: 14

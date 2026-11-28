@@ -31,6 +31,7 @@ Pillow to decode-check JPEGs; read-only status does not need Pillow.
 | `status --address MAC --device-id ID` | Identity, firmware, battery, status, queue, config and counters | Read-only |
 | `submit JOB --address MAC --journal FILE` | Preflight, allocate, upload and observe this one job | **Prints for a real plan** |
 | `reconcile JOB --address MAC --journal FILE` | Observe an already attempted job; never resume or resend | Read-only |
+| `update check`, `update download DIR`, `update install` | Check stable releases, download a verified file or update the CLI virtual environment | None |
 
 Status and reconciliation enforce the diagnostic request allowlist before I/O.
 Status defaults to one fresh connection; `--sessions 2` or `3` adds checks with
@@ -133,6 +134,42 @@ unknown. A page-counter guess does not clear that claim.
 `completed` is conservative protocol evidence, not visual confirmation of a
 sheet: `physical_ejection_confirmed` stays false. A close error is surfaced even
 after established protocol completion.
+
+## Desktop updates
+
+Update commands contact the public GitHub Releases API on demand. The check
+reports the current CLI version, the latest stable version, and whether a
+matching bundle is available. The download verifies the asset's size and
+SHA-256 against the release metadata before saving it. The destination must
+already exist. [GitHub release asset metadata](https://docs.github.com/en/rest/releases/assets)
+
+```sh
+zink update check
+zink update download .
+python -m zink_probe.unified_cli update install
+```
+
+Run the install command from the CLI's activated virtual environment. The
+explicit install uses the verified wheel and the environment's current
+dependencies. On Windows, use the `python -m` invocation so the running
+`zink.exe` launcher does not hold the file that pip needs to replace.
+
+To download the native IPP bridge for the current macOS, Linux, or Windows host,
+use `zink update download . --target queue`. Add `--installed-version X.Y.Z`
+when the installed queue package's release version is known. This saves the
+archive for inspection and an idle maintenance window. Queue registration,
+services, and saved jobs are untouched by the update command. See the
+[macOS/Linux queue guide](POSIX_PRINT_QUEUE.md) and [Windows queue guide](WINDOWS_PRINT_QUEUE.md).
+
+Workflow artifacts are build snapshots. The stable updater uses an explicitly
+published GitHub Release with a `vX.Y.Z` tag matching the Python package
+version. For a release, attach one raw
+`zink_probe-X.Y.Z-py3-none-any.whl` and the native package files from
+successful workflows on the same commit. The native assets are named
+`zink-ipp-macos-arm64.tar.gz`, `zink-ipp-macos-x64.tar.gz`,
+`zink-ipp-linux-x64.tar.gz`, `zink-ipp-linux-arm64.tar.gz`, and
+`zink-ipp-windows-x64.zip`. A repository without a published stable release
+returns `no_release` from the updater.
 
 ## Output and privacy
 

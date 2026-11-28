@@ -74,8 +74,8 @@ dependencies. [Portable core runs](https://github.com/qayshp/zink-probe/actions/
 The **Native IPP queue** workflow runs capture tests and builds the queue
 frontend. Extract the `.tar.gz` inside the macOS or Linux download to preserve
 the executable permissions. These binaries target macOS 26 and Ubuntu 24.04
-with their native runtime libraries. The Windows download contains the x64
-EXE and runtime DLLs. Queue setup and platform requirements are documented
+with their native runtime libraries. The Windows download contains a ZIP with
+the x64 EXE and runtime DLLs. Queue setup and platform requirements are documented
 separately. [Native queue runs](https://github.com/qayshp/zink-probe/actions/workflows/native-queue.yml) ·
 [macOS/Linux queue guide](POSIX_PRINT_QUEUE.md) · [Windows queue guide](WINDOWS_PRINT_QUEUE.md)
 
@@ -85,6 +85,10 @@ are unsigned and need Xcode signing and provisioning for a physical iPhone.
 The experimental BLE Pilot also has a separate simulator download.
 [iOS build runs](https://github.com/qayshp/zink-probe/actions/workflows/ios-probe.yml) ·
 [iOS targets and local signing](ios/README.md)
+
+On desktop, `zink update check` checks the stable release channel, and
+`zink update download` verifies and saves a CLI wheel or a native bridge
+package for your platform. See the [desktop update guide](UNIFIED_CLI.md#desktop-updates).
 
 ## Offline image preparation
 
