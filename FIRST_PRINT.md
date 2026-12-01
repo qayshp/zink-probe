@@ -25,6 +25,9 @@ environment. A Mac's `/usr/bin/python3` may still be Python 3.9. If your
 `python3` is older than 3.11, use the full path or versioned command for the
 newer interpreter, such as `python3.14`. Create a fresh virtual environment
 if an earlier attempt used the older interpreter.
+From the source checkout or staged setup archive, run
+`python3 native/desktop_preflight.py` (Windows `py -3 native/desktop_preflight.py`)
+before installing. See [Downloads and setup checks](DOWNLOADS.md).
 
 Open a successful run of the
 [Portable core workflow](https://github.com/qayshp/zink-probe/actions/workflows/ci.yml),

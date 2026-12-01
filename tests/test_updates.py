@@ -123,10 +123,25 @@ def test_absent_platform_asset_is_reported(monkeypatch, tmp_path):
 def test_queue_package_is_selected_for_host(monkeypatch, system, machine, asset):
     monkeypatch.setattr(updates.platform, "system", lambda: system)
     monkeypatch.setattr(updates.platform, "machine", lambda: machine)
+    monkeypatch.setattr(updates.platform, "freedesktop_os_release", lambda: {})
     calls = _mock_release(monkeypatch, _release(asset))
     result = updates.check("queue")
     assert result["status"] == "available"
     assert result["asset_name"] == asset
+    assert calls == [_LATEST]
+
+
+def test_queue_update_uses_debian_arm64_archive(monkeypatch):
+    monkeypatch.setattr(updates.platform, "system", lambda: "Linux")
+    monkeypatch.setattr(updates.platform, "machine", lambda: "aarch64")
+    monkeypatch.setattr(
+        updates.platform,
+        "freedesktop_os_release",
+        lambda: {"ID": "debian", "VERSION_ID": "12"},
+    )
+    expected = "zink-ipp-debian12-arm64.tar.gz"
+    calls = _mock_release(monkeypatch, _release(expected))
+    assert updates.check("queue")["asset_name"] == expected
     assert calls == [_LATEST]
 
 

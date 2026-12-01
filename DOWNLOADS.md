@@ -1,0 +1,72 @@
+# Desktop downloads and setup checks
+
+Use the [first-print guide](FIRST_PRINT.md) to choose a platform and start
+with a preview or capture. The project currently distributes development
+builds through GitHub Actions. A published stable release, when available,
+will be listed on the [Releases page](https://github.com/qayshp/zink-probe/releases).
+
+## Choose your files
+
+| Goal | Files |
+| --- | --- |
+| Desktop CLI for previews, status and printing | Install the portable `zink_probe-X.Y.Z-py3-none-any.whl` for Python 3.11 or later. |
+| Windows File → Print setup | Extract `zink-windows-setup-x64.zip`. It includes the installer, bridge, DLLs, validator and wheel. Start in capture mode. |
+| macOS or Linux capture queue | Get the wheel, the matching `zink-ipp-*.tar.gz` and the setup scripts. Match the OS and CPU in the [native build guide](POSIX_PRINT_QUEUE.md#use-a-ci-build). Debian 12 ARM64 has a separate archive. |
+
+For development builds, use [Portable core](https://github.com/qayshp/zink-probe/actions/workflows/ci.yml)
+and [Native IPP queue](https://github.com/qayshp/zink-probe/actions/workflows/native-queue.yml)
+runs from the same commit. Downloading Actions artifacts requires a GitHub
+login and individual build artifacts expire after 14 days. Use the source
+checkout for setup scripts if there is no staged setup archive.
+
+## Check before installing
+
+Run the setup check from the checkout or extracted desktop setup archive. It
+uses the interpreter you invoke and catches the older macOS system Python.
+Use the same interpreter to make your virtual environment.
+
+```sh
+python3 native/desktop_preflight.py
+python3 native/desktop_preflight.py --bridge /path/to/extracted/zink-ipp
+```
+
+Use a versioned command like `python3.14` if `python3` is too old. On
+Windows the equivalent is `py -3 native/desktop_preflight.py`. For the
+Windows Print-dialog setup run `Install-SelectQueue.ps1 -Preflight` from
+the extracted Windows bundle in Windows PowerShell. See
+[Windows capture setup](WINDOWS_PRINT_QUEUE.md#installation-and-capture-first-validation).
+
+For a staged macOS or Linux setup bundle, place the wheel beside this guide
+and install it with the image extra. Use the full filename for the version
+you downloaded.
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install './zink_probe-0.1.0-py3-none-any.whl[images]'
+.venv/bin/python native/desktop_preflight.py --installed
+```
+
+Then use the appropriate capture instructions for [macOS](MACOS_PRINT_QUEUE.md)
+or [Linux](LINUX_PRINT_QUEUE.md). The executable check opens no listener and
+contacts no printer. The Mac bridge uses Homebrew `jpeg-turbo`, `libpng` and
+`openssl@3`. The Linux bridge uses the distribution's shared libraries. Its
+CUPS path also needs the distribution's CUPS and raster filters. The Windows
+setup includes dependency DLLs and needs the Microsoft IPP Class Driver.
+
+## Stage a version as a maintainer
+
+1. Confirm that **Portable core** and **Native IPP queue** succeeded on the
+   exact commit you want. Run either workflow manually on that ref if needed.
+2. Run [Stage desktop release](https://github.com/qayshp/zink-probe/actions/workflows/desktop-release.yml)
+   on the same ref. Download its `desktop-release-candidate` artifact.
+3. Check `desktop-release.json` and `SHA256SUMS`. The manifest identifies
+   the package version, commit, tested workflow runs, wheel dependencies,
+   platforms, file sizes and digests. Keep the raw asset filenames from
+   the artifact to satisfy the [updater contract](UNIFIED_CLI.md#desktop-updates).
+
+Staging produces release-ready files for review and expires after 30 days.
+For a stable GitHub Release, use a `vX.Y.Z` tag at the recorded commit and
+attach the raw wheel, platform packages, setup archive and manifest files.
+Publication is an explicit maintainer action. The development bridge packages
+require the documented host runtimes and have no platform signing or
+notarization.

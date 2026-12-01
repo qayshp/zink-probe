@@ -11,7 +11,10 @@ powered off. For a direct Bluetooth job, use the [desktop CLI](FIRST_PRINT.md).
 Use the logged-in Mac account from Terminal. Install Python 3.11 or newer
 and follow the [native build guide](POSIX_PRINT_QUEUE.md#use-a-ci-build) to
 download or build the bridge for your CPU. Keep the executable and the virtual
-environment in stable paths. Install the image worker and use the bridge's
+environment in stable paths. If you downloaded the staged setup files, install
+the [matching wheel with the image extra](DOWNLOADS.md#check-before-installing)
+before invoking the installer. From a source checkout, install the image worker
+as shown below. Use the bridge's
 actual location in the command below.
 
 ```sh

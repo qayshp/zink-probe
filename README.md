@@ -28,9 +28,9 @@ now validates the basic queue-to-paper path at quality 100 / 4:4:4. A separate
 installed and validated on Surface without changing the existing borderless queue.
 The [native macOS/Linux frontend](POSIX_PRINT_QUEUE.md) now builds and passes
 offline capture/cancellation tests. A [Linux capture queue](LINUX_PRINT_QUEUE.md)
-is installed on ColorBerry and validated through CUPS; a failure-reporting
-mismatch remains to resolve before live Linux printing. macOS OS-queue
-installation is still future work.
+is installed on ColorBerry and validated through CUPS. The
+[macOS Print-dialog capture installer](MACOS_PRINT_QUEUE.md) uses
+a per-user LaunchAgent and a local CUPS queue.
 The [macOS integration proposal](MACOS_INTEGRATION_PLAN.md) defines capture-first
 system-queue validation, quiet user-service operation, stable Bluetooth permission
 identity, packaging and later separately authorized physical acceptance.
@@ -52,13 +52,15 @@ Open a successful workflow run and scroll to **Artifacts**. Build downloads
 are kept for 14 days. Repository collaborators with write access can select
 **Run workflow** for a fresh build. Other users can
 [install the CLI from source](UNIFIED_CLI.md#install) when a download expires.
+See [desktop downloads and prerequisite checks](DOWNLOADS.md) for the
+versioned staging process and how to check your setup.
 [GitHub's workflow instructions](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow)
 
 | Platform | Portable CLI artifact | Native queue artifact |
 | --- | --- | --- |
 | macOS | `zink-probe-wheel-macos-latest` | `zink-ipp-macos-arm64`, `zink-ipp-macos-x64` |
-| Linux | `zink-probe-wheel-ubuntu-latest` | `zink-ipp-linux-x64`, `zink-ipp-linux-arm64` |
-| Windows | `zink-probe-wheel-windows-latest` | `zink-ipp-windows-x64` |
+| Linux | `zink-probe-wheel-ubuntu-latest` | `zink-ipp-linux-x64`, `zink-ipp-linux-arm64`, `zink-ipp-debian12-arm64` |
+| Windows | `zink-probe-wheel-windows-latest` | `zink-windows-setup-x64` bundle, `zink-ipp-windows-x64` runtime |
 
 The **Portable core** workflow publishes the Python wheel tested on each
 platform. The wheel works with Python 3.11 or newer. Install the downloaded
@@ -68,9 +70,9 @@ dependencies. [Portable core runs](https://github.com/qayshp/zink-probe/actions/
 
 The **Native IPP queue** workflow runs capture tests and builds the queue
 frontend. Extract the `.tar.gz` inside the macOS or Linux download to preserve
-the executable permissions. These binaries target macOS 26 and Ubuntu 24.04
-with their native runtime libraries. The Windows download contains a ZIP with
-the x64 EXE and runtime DLLs. Queue setup and platform requirements are documented
+the executable permissions. These binaries target macOS 26, Ubuntu 24.04,
+and Debian 12 ARM64 with their native runtime libraries. The Windows setup
+bundle includes its wheel, x64 executable, DLLs and scripts. Queue setup and platform requirements are documented
 separately. [Native queue runs](https://github.com/qayshp/zink-probe/actions/workflows/native-queue.yml) ·
 [macOS/Linux queue guide](POSIX_PRINT_QUEUE.md) · [Windows queue guide](WINDOWS_PRINT_QUEUE.md)
 

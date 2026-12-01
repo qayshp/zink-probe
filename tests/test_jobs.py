@@ -544,19 +544,28 @@ def test_lost_final_ack_never_becomes_completed_by_guess(journal):
     def fault(request, reply, printer):
         return None if request[0] == 14 and printer.finished_upload else reply
 
+    def disconnect_after_observations(request, reply, printer):
+        # Let the journal record two printing and two idle samples first. The
+        # lost upload acknowledgement must still prevent completion attribution.
+        if request[0] == 8 and printer.polls == 5:
+            return ConnectionError("End of scripted observation")
+        return reply
+
     printer, job = SimulatedPrinter(fault=fault), spec()
     result = asyncio.run(engine(printer, journal).run(job))
     assert result.state == "uncertain"
     assert bytes(printer.uploaded) == JPEG
     assert not journal.get(job.local_id)["upload_acknowledged"]
     printer.closed = printer.hang = False
-    printer.fault = None
-    before = len(printer.mutations)
-    result = asyncio.run(
-        engine(printer, journal, observation_timeout=0.15).reconcile(job.local_id)
-    )
+    printer.fault = disconnect_after_observations
+    before = list(printer.mutations)
+    result = asyncio.run(engine(printer, journal).reconcile(job.local_id))
     assert result.state == "uncertain"
-    assert printer.pages == 12 and len(printer.mutations) == before
+    assert "End of scripted observation" in result.error
+    record = journal.get(job.local_id)
+    assert record["seen_printing"] and not record["upload_acknowledged"]
+    assert record["last_observation"]["pages"] == record["baseline"]["pages"] + 1 == 12
+    assert printer.mutations == before
 
 
 @pytest.mark.parametrize("contradiction", ["foreign", "counter"])

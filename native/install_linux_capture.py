@@ -16,10 +16,35 @@ import time
 from pathlib import Path
 
 
-def capture_uri(port):
+def capture_uri(port, *, backend_options=True):
     # CUPS 2.4 then uses Print-Job and honors the synchronous raster rejection,
     # instead of polling after a failed Send-Document.
-    return f"ipp://127.0.0.1:{port}/ipp/print?version=1.0"
+    uri = f"ipp://127.0.0.1:{port}/ipp/print"
+    return uri + "?version=1.0" if backend_options else uri
+
+
+def registration_commands(queue, port, description):
+    lpadmin = shutil.which("lpadmin") or "/usr/sbin/lpadmin"
+    # CUPS uses the full URI for the capability query during -m everywhere.
+    # Let it build the PPD from the bare IPP URI, then set the backend option.
+    return [
+        [
+            lpadmin,
+            "-p",
+            queue,
+            "-v",
+            capture_uri(port, backend_options=False),
+            "-m",
+            "everywhere",
+            "-o",
+            "printer-is-shared=false",
+            "-o",
+            "printer-error-policy=abort-job",
+            "-D",
+            description,
+        ],
+        [lpadmin, "-p", queue, "-v", capture_uri(port), "-E"],
+    ]
 
 
 def unit_quote(value):
@@ -70,22 +95,9 @@ RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
 [Install]
 WantedBy=default.target
 """
-    register = [
-        shutil.which("lpadmin") or "/usr/sbin/lpadmin",
-        "-p",
-        queue,
-        "-E",
-        "-v",
-        capture_uri(port),
-        "-m",
-        "everywhere",
-        "-o",
-        "printer-is-shared=false",
-        "-o",
-        "printer-error-policy=abort-job",
-        "-D",
-        f"HP Sprocket Select ({layout}) (capture)",
-    ]
+    register = registration_commands(
+        queue, port, f"HP Sprocket Select ({layout}) (capture)"
+    )
     return root, name, unit, register
 
 
@@ -153,7 +165,8 @@ def install(binary, python, root, layout, port, unit_directory):
     print(
         "Next, register this capture endpoint with system CUPS (may need administrator authorization):"
     )
-    print(shlex.join(register))
+    for command in register:
+        print(shlex.join(command))
 
 
 if __name__ == "__main__":

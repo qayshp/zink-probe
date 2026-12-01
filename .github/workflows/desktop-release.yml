@@ -1,0 +1,34 @@
+name: Stage desktop release
+on:
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: read
+jobs:
+  stage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Collect successful artifacts for this exact commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          portable=$(gh run list --workflow ci.yml --commit "$GITHUB_SHA" --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+          native=$(gh run list --workflow native-queue.yml --commit "$GITHUB_SHA" --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+          if [[ -z $portable || -z $native ]]; then
+            echo "Run Portable core and Native IPP queue successfully for $GITHUB_SHA before staging." >&2
+            exit 1
+          fi
+          gh run download "$portable" -n zink-probe-wheel-ubuntu-latest -D build-input/portable
+          gh run download "$native" -p 'zink-ipp-*' -p 'zink-windows-setup-x64' -D build-input/native
+          python3 native/stage_desktop.py build-input staged-assets \
+            --commit "$GITHUB_SHA" --portable-run "$portable" --native-run "$native"
+      - name: Upload staged release files for maintainer review
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: desktop-release-candidate
+          path: staged-assets/
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 30

@@ -1,7 +1,10 @@
 # Integration test for a disposable Windows runner. Registers only a loopback
 # Capture queue under the runner account and never configures Bluetooth.
 [CmdletBinding()]
-param([Parameter(Mandatory=$true)][string]$SetupDirectory)
+param(
+    [Parameter(Mandatory=$true)][string]$SetupDirectory,
+    [string]$Python
+)
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'Windows-QueueCommon.ps1')
 $installer = Join-Path $SetupDirectory 'Install-SelectQueue.ps1'
@@ -15,7 +18,8 @@ try {
 } finally { $portProbe.Stop() }
 $layout = Get-ZinkQueueLayout $root 'Capture' 'PreserveEdges' $port
 $argsCommon = @{ Root = $root; PreparationMode = 'PreserveEdges'; Port = $port }
-$python = (Get-Command python.exe -CommandType Application).Source
+if (!$Python) { $Python = Get-Command python.exe -CommandType Application | Select-Object -First 1 -ExpandProperty Source }
+if (!$Python) { throw 'Choose one Windows Python interpreter with -Python.' }
 $default = (Get-ZinkDefaultPrinter).Name
 $otherPrinters = @(Get-Printer | ForEach-Object Name | Sort-Object)
 if ($otherPrinters -contains $layout.queue -or (Get-ScheduledTask -TaskName $layout.task -ErrorAction SilentlyContinue)) {
@@ -26,7 +30,8 @@ function Assert-Unregistered {
         throw 'The test capture queue or task was left registered.'
     }
     if ((Get-ZinkDefaultPrinter).Name -ne $default) { throw 'Setup changed the default printer.' }
-    if (Compare-Object $otherPrinters @(Get-Printer | ForEach-Object Name | Sort-Object)) { throw 'Setup changed an unrelated Windows queue.' }
+    $currentPrinters = @(Get-Printer | ForEach-Object Name | Sort-Object)
+    if (($otherPrinters -join "`n") -ne ($currentPrinters -join "`n")) { throw 'Setup changed an unrelated Windows queue.' }
 }
 & $installer @argsCommon -Python $python -Preflight
 if (Test-Path -LiteralPath $root) { throw 'Preflight created an installation directory.' }

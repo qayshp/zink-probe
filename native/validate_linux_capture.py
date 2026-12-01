@@ -111,6 +111,8 @@ def validate(root, queue, service, port, output, *, bridge_pid=None):
             "-o",
             "print-quality=5",
             "-o",
+            "print-color-mode=color",
+            "-o",
             f"orientation-requested={4 if landscape else 3}",
             str(path),
         )

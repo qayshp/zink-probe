@@ -41,6 +41,12 @@ jobs:
             Linux) extras+=,linux ;;
           esac
           python -m pip install "${wheels[0]}[$extras]"
+      - name: Verify desktop setup prerequisites
+        run: python native/desktop_preflight.py --installed
+      - name: Rehearse a verified update in a clean virtual environment
+        if: matrix.python == '3.14'
+        shell: bash
+        run: python native/rehearse_update.py dist/*.whl
       - name: Lint
         run: python -m ruff check src tests native/*.py
       - name: Formatting of portable engine and image preparation

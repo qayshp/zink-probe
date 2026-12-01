@@ -208,9 +208,11 @@ version. For a release, attach one raw
 `zink_probe-X.Y.Z-py3-none-any.whl` and the native package files from
 successful workflows on the same commit. The native assets are named
 `zink-ipp-macos-arm64.tar.gz`, `zink-ipp-macos-x64.tar.gz`,
-`zink-ipp-linux-x64.tar.gz`, `zink-ipp-linux-arm64.tar.gz`, and
-`zink-ipp-windows-x64.zip`. A repository without a published stable release
-returns `no_release` from the updater.
+`zink-ipp-linux-x64.tar.gz`, `zink-ipp-linux-arm64.tar.gz`,
+`zink-ipp-debian12-arm64.tar.gz`, and `zink-ipp-windows-x64.zip`.
+The updater selects the Debian 12 archive on matching Linux ARM64 hosts.
+It reports `no_release` until a stable release is published. See
+[the version staging procedure](DOWNLOADS.md#stage-a-version-as-a-maintainer).
 
 ## Output and privacy
 

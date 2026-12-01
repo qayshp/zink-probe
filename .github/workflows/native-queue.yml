@@ -134,7 +134,7 @@ jobs:
             spooler=$!
             export CUPS_SERVER=/run/cups/cups.sock
             for i in 1 2 3 4 5 6 7 8 9 10; do
-              lpstat -r && break
+              lpstat -r | grep -qx "scheduler is running" && break
               sleep 1
             done
             /tmp/zink-venv/bin/python native/cups_capture_smoke.py \
@@ -249,7 +249,7 @@ jobs:
           Expand-Archive -LiteralPath logs/zink-windows-setup-x64.zip -DestinationPath logs/windows-setup-check
       - name: Test installed Capture queue, rollback, retry and removal
         shell: powershell
-        run: ./native/Test-WindowsQueueSetup.ps1 -SetupDirectory logs/windows-setup-check
+        run: ./native/Test-WindowsQueueSetup.ps1 -SetupDirectory logs/windows-setup-check -Python (Join-Path $env:pythonLocation 'python.exe')
       - name: Upload native capture evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

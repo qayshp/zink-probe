@@ -9,7 +9,7 @@ import sys
 import time
 from pathlib import Path
 
-from install_linux_capture import capture_uri
+from install_linux_capture import registration_commands
 from smoke import exchange
 from validate_linux_capture import command, validate
 
@@ -68,20 +68,8 @@ def main():
                     time.sleep(0.25)
             else:
                 raise TimeoutError("Capture bridge did not start")
-            command(
-                "lpadmin",
-                "-p",
-                queue,
-                "-E",
-                "-v",
-                capture_uri(port),
-                "-m",
-                "everywhere",
-                "-o",
-                "printer-is-shared=false",
-                "-o",
-                "printer-error-policy=abort-job",
-            )
+            for registration in registration_commands(queue, port, "CI capture"):
+                command(*registration)
             validate(
                 data, queue, None, port, root / "validation", bridge_pid=process.pid
             )

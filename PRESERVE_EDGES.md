@@ -65,10 +65,10 @@ application's print dialog. Add `-PreparationMode PreserveEdges` to the existing
 installer arguments. The default is still Capture; activating Live requires the
 existing borderless Live configuration and the same device identity.
 
-| Profile | Local port by default | Task | Runtime/private data |
+| Profile | Capture port / task | Live port / task | Runtime and private data |
 | --- | --- | --- | --- |
-| Fill | 8631 | `ZinkProbe-Select` | `%LOCALAPPDATA%\ZinkProbe` |
-| Preserve edges | 8632 | `ZinkProbe-Select-PreserveEdges` | `%LOCALAPPDATA%\ZinkProbe\preserve-edges` |
+| Fill | 8631 / `ZinkProbe-Select` | 8641 / `ZinkProbe-Select-Live` | `%LOCALAPPDATA%\ZinkProbe` |
+| Preserve edges | 8632 / `ZinkProbe-Select-PreserveEdges` | 8642 / `ZinkProbe-Select-PreserveEdges-Live` | `%LOCALAPPDATA%\ZinkProbe\preserve-edges` |
 
 The second profile has its own environment, binaries, spool and job artifacts.
 Both Live queues use the **existing borderless engine journal**. This preserves

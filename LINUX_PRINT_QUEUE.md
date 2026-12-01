@@ -26,10 +26,15 @@ worker claim or JPEG. However, Debian's CUPS queue reported **completed** (state
 CUPS confirmed this mismatch. Successful delivery to the local frontend must not
 be confused with successful processing or a physical print.
 
-Resolve and test this failure-reporting behavior before adding a live Linux
-queue installer. This capture milestone deliberately has no live-mode switch,
-printer identity, Bluetooth pairing step, or automatic retry. The exact cause
-of the CUPS/backend status translation has not yet been traced.
+The [CUPS 2.4.2 IPP backend](https://github.com/OpenPrinting/cups/blob/v2.4.2/backend/ipp.c)
+can finish polling a remote aborted job and still return success. The revised
+POSIX bridge returns a synchronous IPP error for rejected PWG or Apple raster
+input. The new Linux device URI directs CUPS to use a single-document
+Print-Job request so it sees that submission error. The validation script
+checks both spoolers for correct terminal states and correlates each job name
+and ID. This covers explicit raster rejection before a worker runs. Continue
+to use the capture receipt for worker and asynchronous failures. Live queues
+are outside this milestone.
 
 ## Install the capture queue
 
@@ -42,6 +47,10 @@ Debian 12 ARM64 archive on that host. The Ubuntu download needs a newer glibc. T
 bridge uses its own PAPPL/libcups libraries alongside the system CUPS spooler.
 
 ### Prepare the service
+
+If you downloaded the staged setup files, first install the
+[matching wheel with the image extra](DOWNLOADS.md#check-before-installing).
+Use the `pip install '.[images]'` command below from a source checkout.
 
 Set `ZINK_BRIDGE` to the executable you checked with `--version` in the
 POSIX build guide. Use a persistent path so the service can restart after login
@@ -74,18 +83,24 @@ ColorBerry validated the Preserve edges profile.
 
 ### Register in CUPS
 
-Once the service is running, use the `lpadmin` command it printed. Check
+Once the service is running, use the two `lpadmin` commands it printed. Check
 `lpstat -v` first for an existing queue with the same name so you only register
-a new queue. Add `sudo` if your CUPS setup requires administrator access. The
-example below registers the default profile with a readable description.
+a new queue. Add `sudo` if your CUPS setup requires administrator access.
+The first command retrieves model capabilities using the plain IPP URI. The
+second adds the CUPS backend option and enables the queue. If you previously
+installed a capture queue, use the updated bridge on a fresh test instance,
+or update the existing capture device URI while it is idle after confirming
+it points to your service.
 Use the generated command if you chose a different port or layout.
 [OpenPrinting CUPS administration guide](https://openprinting.github.io/cups/doc/admin.html)
 
 ```sh
-sudo /usr/sbin/lpadmin -p HP_Sprocket_Select_Preserve_Edges_Capture -E \
+sudo /usr/sbin/lpadmin -p HP_Sprocket_Select_Preserve_Edges_Capture \
   -v ipp://127.0.0.1:8632/ipp/print -m everywhere \
   -o printer-is-shared=false -o printer-error-policy=abort-job \
   -D 'HP Sprocket Select (Preserve edges) (capture)'
+sudo /usr/sbin/lpadmin -p HP_Sprocket_Select_Preserve_Edges_Capture \
+  -v 'ipp://127.0.0.1:8632/ipp/print?version=1.0' -E
 ```
 
 Registration submits no document and does not select a default printer. No
@@ -122,8 +137,8 @@ captures are retained and counted separately; incomplete worker claims block
 the check. Use a new output directory each time.
 
 The validator requests job states explicitly from the frontend and from CUPS,
-records both, and checks that the rejected document adds no worker receipt or
-prepared image. The initial development check omitted the requested job-state
+records both, and fails if a rejection appears completed or adds a worker
+receipt. The initial development check omitted the requested job-state
 attribute and timed out after a successful portrait capture. That result was
 retained; the corrected run passed with two more captures and one rejection.
 There are three synthetic completed captures in the installed directory.
@@ -154,7 +169,6 @@ no work replayed during a five-second observation after the listener returned.
 The service remains enabled/running and the CUPS queue idle. This is not a test
 of restarting during upload or retracting an accepted hardware job.
 
-Next: resolve the CUPS failure-state mismatch, extend actual-spooler cancellation
-and interrupted-job recovery tests, then design explicit live activation with a
-shared durable journal. Desktop application UI interaction and physical Linux
-printing remain unvalidated. No additional sheet is needed for the next steps.
+Further validation includes actual-spooler cancellation and restart during an
+active job. Desktop application UI interaction and physical Linux printing
+remain unvalidated.

@@ -53,6 +53,16 @@ def _queue_asset():
         raise UpdateError("No native queue builds are available for this architecture")
     if system == "Windows":
         return "zink-ipp-windows-x64.zip"
+    if system == "Linux" and arch == "arm64":
+        try:
+            release = platform.freedesktop_os_release()
+        except OSError:
+            release = {}
+        if release.get("VERSION_ID") == "12" and (
+            release.get("ID") == "debian"
+            or "debian" in release.get("ID_LIKE", "").split()
+        ):
+            return "zink-ipp-debian12-arm64.tar.gz"
     if system in ("Darwin", "Linux"):
         os_name = "macos" if system == "Darwin" else "linux"
         return f"zink-ipp-{os_name}-{arch}.tar.gz"
