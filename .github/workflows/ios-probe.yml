@@ -119,22 +119,24 @@ jobs:
       - name: Compile explicitly enabled BLE-only pilot app
         run: >-
           xcodebuild -project ios/BLEOnlyProbe/BLEOnlyProbe.xcodeproj
-          -scheme BLEOnlyProbe -destination 'generic/platform=iOS'
-          -derivedDataPath build/ios-ble-pilot CODE_SIGNING_ALLOWED=NO
-          ZINK_BLE_PILOT_CONDITION=ZINK_EXPERIMENTAL_BLE_PRINT
-          ZINK_BLE_APP_NAME='Select BLE Pilot' build
+          -scheme 'Select BLE Pilot' -destination 'generic/platform=iOS'
+          -derivedDataPath build/ios-ble-pilot CODE_SIGNING_ALLOWED=NO build
       - name: Verify isolated linkage and app-only pilot
         run: |
           python3 - <<'PY'
           import plistlib
           import subprocess
           from pathlib import Path
-          for variant in ('ble-only', 'ble-pilot'):
-              app = Path(f'build/ios-{variant}/Build/Products/Debug-iphoneos/BLEOnlyProbe.app')
-              expected_name = 'Select BLE Pilot' if variant == 'ble-pilot' else 'Select BLE Check'
-              assert plistlib.loads((app / 'Info.plist').read_bytes())['CFBundleDisplayName'] == expected_name
+          for variant, configuration, expected_name, suffix in (
+              ('ble-only', 'Debug', 'Select BLE Check', ''),
+              ('ble-pilot', 'Pilot', 'Select BLE Pilot', '.Pilot'),
+          ):
+              app = Path(f'build/ios-{variant}/Build/Products/{configuration}-iphoneos/BLEOnlyProbe.app')
+              app_id = 'org.qayshp.zink.BLEOnlyProbe' + suffix
               for bundle, executable in [(app, 'BLEOnlyProbe'), (app / 'PlugIns/BLEOnlyShare.appex', 'BLEOnlyShare')]:
                   info = plistlib.loads((bundle / 'Info.plist').read_bytes())
+                  assert info['CFBundleDisplayName'] == expected_name
+                  assert info['CFBundleIdentifier'] == (app_id if bundle == app else app_id + '.Share')
                   assert info['NSBluetoothAlwaysUsageDescription']
                   assert 'UISupportedExternalAccessoryProtocols' not in info
                   assert 'UIBackgroundModes' not in info
@@ -158,7 +160,7 @@ jobs:
             build/ios-ble-only/Build/Products/Debug-iphoneos/BLEOnlyProbe.app BLEOnlyShare \
             build/ios-artifacts/ios-select-ble-check-unsigned.zip
           bash ios/ci/archive-app.sh \
-            build/ios-ble-pilot/Build/Products/Debug-iphoneos/BLEOnlyProbe.app BLEOnlyShare \
+            build/ios-ble-pilot/Build/Products/Pilot-iphoneos/BLEOnlyProbe.app BLEOnlyShare \
             build/ios-artifacts/ios-select-ble-pilot-experimental-unsigned.zip
       - name: Upload unsigned Select Accessory Probe
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -208,18 +210,17 @@ jobs:
           printf 'ZINK_CI_SIMULATOR_ID=%s\n' "$simulator" >> "$GITHUB_ENV"
           xcrun simctl bootstatus "$simulator" -b
           xcodebuild -project ios/BLEOnlyProbe/BLEOnlyProbe.xcodeproj \
-            -scheme BLEOnlyProbe -destination "platform=iOS Simulator,id=$simulator" \
+            -scheme 'Select BLE Pilot' -destination "platform=iOS Simulator,id=$simulator" \
             -derivedDataPath build/ios-pilot-ui -parallel-testing-enabled NO \
-            CODE_SIGNING_ALLOWED=NO ZINK_BLE_PILOT_CONDITION=ZINK_EXPERIMENTAL_BLE_PRINT \
-            ZINK_BLE_APP_NAME='Select BLE Pilot' test
+            CODE_SIGNING_ALLOWED=NO test
       - name: Verify and package the tested Simulator app
         run: |
           archive=build/ios-artifacts/ios-select-ble-pilot-experimental-simulator.zip
           bash ios/ci/archive-app.sh \
-            build/ios-pilot-ui/Build/Products/Debug-iphonesimulator/BLEOnlyProbe.app BLEOnlyShare "$archive"
+            build/ios-pilot-ui/Build/Products/Pilot-iphonesimulator/BLEOnlyProbe.app BLEOnlyShare "$archive"
           ditto -x -k "$archive" build/ios-pilot-smoke
           xcrun simctl install "$ZINK_CI_SIMULATOR_ID" build/ios-pilot-smoke/BLEOnlyProbe.app
-          xcrun simctl launch "$ZINK_CI_SIMULATOR_ID" org.qayshp.zink.BLEOnlyProbe
+          xcrun simctl launch "$ZINK_CI_SIMULATOR_ID" org.qayshp.zink.BLEOnlyProbe.Pilot
       - name: Upload experimental BLE Pilot Simulator build
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

@@ -5,11 +5,14 @@
 first iPhone print route with physical evidence, start with the
 [Select Probe Share instructions](../README.md#print-one-photo-from-photos).
 
-The BLE project uses its own app and extension identifiers
-(`org.qayshp.zink.BLEOnlyProbe` and `org.qayshp.zink.BLEOnlyProbe.Share`).
-The two BLE variants share those identifiers, so installing one can replace
-the other. **Select Probe** is a separate app with its own saved drafts and
-job journal.
+| Xcode scheme | Home Screen and Photos Share label | App and extension IDs | Capability |
+| --- | --- | --- | --- |
+| **BLEOnlyProbe** (default) | **Select BLE Check** | `org.qayshp.zink.BLEOnlyProbe` and `.Share` | Read-only BLE checks in both places |
+| **Select BLE Pilot** (optional) | **Select BLE Pilot** | `org.qayshp.zink.BLEOnlyProbe.Pilot` and `.Pilot.Share` | One-sheet trial in the app, read-only BLE checks in Share |
+
+The two schemes install separate apps side by side. Each has its own Bluetooth
+permission and private storage. **Select Probe**, the External Accessory Share
+app, uses a third app identity with its own drafts and journal.
 
 ## Install and use Select BLE Check
 
@@ -86,28 +89,43 @@ The package uses the ordinary Bluetooth permission. Apple's
 describe standard BLE through CoreBluetooth as outside the MFi program.
 App Store distribution remains a separate review question.
 
-Set up signing as above, then configure the **BLEOnlyProbe** app target in
-Xcode's **Build Settings** for **Debug**:
+1. Open `BLEOnlyProbe.xcodeproj` and choose the **Select BLE Pilot** scheme.
+   Xcode selects the `Pilot` configuration. Set up your Apple Account and unlock
+   the iPhone as described in the [device setup steps](../README.md#install-select-probe-on-an-iphone).
+2. Under **Signing & Capabilities**, enable **Automatically manage signing**
+   and assign the same development team to `BLEOnlyProbe` and `BLEOnlyShare`
+   for `Pilot`. If the project identifiers are unavailable to your team, set a
+   unique `PRODUCT_BUNDLE_IDENTIFIER` for the app's `Pilot` configuration and
+   that same identifier with `.Share` appended for the extension's `Pilot`
+   configuration. Keep those values for later builds so the phone retains the
+   new Pilot's draft and print history.
+3. Choose your physical iPhone, run the scheme, and open **Select BLE Pilot**
+   on the Home Screen. **Prepare one BLE print** is the trial entry point.
+   **Select BLE Pilot** in Photos Share opens its read-only BLE check. If you see
+   **Select BLE Check**, that is the default diagnostics app.
 
-| Build setting | Value |
-| --- | --- |
-| `ZINK_BLE_PILOT_CONDITION` (add as a user-defined setting) | `ZINK_EXPERIMENTAL_BLE_PRINT` |
-| `ZINK_BLE_APP_NAME` | `Select BLE Pilot` |
+Earlier experimental builds enabled the Pilot with build-setting overrides
+on the default `BLEOnlyProbe` scheme and used the Check app's ID. Their local
+jobs stay in that old installation. Installing Check replaces that earlier
+Pilot build and hides its print history from the read-only UI. Keep the earlier
+installation available until you have reviewed any unresolved print. The new
+Pilot's history starts empty.
 
-Run the **BLEOnlyProbe** scheme on your unlocked iPhone and open **Select BLE
-Pilot** from the Home Screen. **Prepare one BLE print** is the pilot entry point.
-If the app opens directly to the read-only check, verify the two build settings
-for the app target and run it again. The Share extension in either variant
-offers diagnostics.
+For a first-device check, use an iPhone that has never been paired to this
+Select. Install the development build, grant Bluetooth when prompted, and
+record whether **Find a Select** can discover the awake printer and **Check
+printer** completes read-only preflight. The installed-bundle name, permission
+prompt, discovery, ready status, and one-sheet result are separate observations.
+The named scheme has been built unsigned, and the app and Share identities were
+verified in the packaged bundles. Its installation and first discovery on a
+fresh phone still need this physical check.
 
-For an unsigned build to inspect, use the same settings on the command line:
+For an unsigned build to inspect, use the named scheme on the command line:
 
 ```sh
 xcodebuild -project ios/BLEOnlyProbe/BLEOnlyProbe.xcodeproj \
-  -scheme BLEOnlyProbe -destination 'generic/platform=iOS' \
-  -derivedDataPath build/ios-ble-pilot CODE_SIGNING_ALLOWED=NO \
-  ZINK_BLE_PILOT_CONDITION=ZINK_EXPERIMENTAL_BLE_PRINT \
-  ZINK_BLE_APP_NAME='Select BLE Pilot' build
+  -scheme 'Select BLE Pilot' -destination 'generic/platform=iOS' \
+  -derivedDataPath build/ios-ble-pilot CODE_SIGNING_ALLOWED=NO build
 ```
 
 ### First physical trial
@@ -210,9 +228,9 @@ simulator app. Run against an explicitly chosen, booted simulator:
 
 ```sh
 xcodebuild -project ios/BLEOnlyProbe/BLEOnlyProbe.xcodeproj \
-  -scheme BLEOnlyProbe -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
+  -scheme 'Select BLE Pilot' -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
   -derivedDataPath build/ios-pilot-ui -parallel-testing-enabled NO \
-  CODE_SIGNING_ALLOWED=NO ZINK_BLE_PILOT_CONDITION=ZINK_EXPERIMENTAL_BLE_PRINT test
+  CODE_SIGNING_ALLOWED=NO test
 ```
 
 The screen tests cover a saved draft reopening after a failed connection,

@@ -62,15 +62,21 @@ The separate simulator archive cannot connect to a physical Select.
    printing**, **Check [printer name] read-only**, and, after full preflight
    passes, **Save bound draft — no printing**.
 5. Tap **Saved printer drafts → Review one-photo print** for the draft you just
-   saved. Check the exact photo preview and selected printer. If the printer is
-   absent, use **Refresh connected printers**. If more than one Select has the
-   same name, leave only the intended printer connected before continuing.
-   **Print this photo once to [printer name]** is the action that can consume a
-   sheet. Keep the iPhone unlocked and the review screen visible until the
-   result appears. Confirm physically that a sheet came out.
+   saved. Check the exact photo preview and tap **Check saved printer
+   read-only**. Share looks for the printer identified in the draft, even if
+   two connected Selects have the same name. Once it verifies the match and
+   readiness, it shows one **Print this photo once to [printer name]** button.
+   Tapping it can consume a sheet. Keep the iPhone unlocked and the review
+   screen visible until the result appears. Confirm physically that a sheet
+   came out.
 
 To reopen a prepared job, share one image again and choose **Select Probe →
-Connection test → Saved printer drafts**. If an attempt is uncertain, keep its
+Connection test → Saved printer drafts**. The draft stays saved if the printer
+is missing, busy, charging from a low battery, or needs clock sync. Follow the
+on-screen instructions, then reopen it and run the check again. A disconnect
+or an expired (60-second) check removes the confirmation. After you confirm,
+the submission opens a new session and checks the same printer's identity and
+readiness again before any print command. If an attempt is uncertain, keep its
 draft and try **Recover saved job read-only** with the same connected printer.
 Recovery may have too little information to resolve the outcome. A lost link or
 a stopped session can leave the printer finishing a sheet. Creating another

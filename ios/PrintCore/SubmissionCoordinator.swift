@@ -9,6 +9,8 @@ final class SubmissionCoordinator {
     private(set) var error: String?
     let localID: UUID
     var terminal: Bool { [.completed,.uncertain,.notSubmitted].contains(state) }
+    var readinessRefusal: ReadOnlyPreflight.ReadinessRefusal? { reader.readinessRefusal }
+    var identityMismatch: Bool { reader.identityMismatch }
     let physicalEjectionConfirmed = false
     private let journal: JobJournal
     private let expectedID: String

@@ -65,7 +65,8 @@ final class AccessoryStreamPump {
     private(set) var result = "Waiting for both accessory streams. Real printing is disabled."
     private(set) var receivedBytes = 0
     private(set) var verified: VerifiedPrinter?
-    private(set) var readinessRefusal: ReadOnlyPreflight.ReadinessRefusal?
+    var readinessRefusal: ReadOnlyPreflight.ReadinessRefusal? { reader?.readinessRefusal ?? coordinator?.readinessRefusal }
+    var identityMismatch: Bool { reader?.identityMismatch ?? coordinator?.identityMismatch ?? false }
     /// Only a validated, otherwise-ready clock refusal can select a target for
     /// a separate clock action. This evidence never authorizes printing.
     var clockSyncDeviceID: String? {
@@ -79,11 +80,13 @@ final class AccessoryStreamPump {
     var totalImageBytes: Int { printGate?.totalBytes ?? 0 }
     var jobState: String? { coordinator?.state.rawValue }
     var streamsOpened: Int { opened.count }
-    init(expectedDeviceID: String? = nil, expectedFirmware: String, now: TimeInterval, openingTimeout: TimeInterval = 10) throws {
+    init(expectedDeviceID: String? = nil, expectedFirmware: String, now: TimeInterval, openingTimeout: TimeInterval = 10,
+         until: TimeInterval? = nil) throws {
         guard now.isFinite, !expectedFirmware.isEmpty, openingTimeout.isFinite, (0...90).contains(openingTimeout), openingTimeout > 0 else { throw JobJournal.Failure.invalidRecord }
+        if let until, !until.isFinite || until <= now { throw AccessoryExchange.Failure.timeout }
         reader = try ReadOnlyPreflight(expectedDeviceID:expectedDeviceID)
         coordinator = nil; self.expectedFirmware = expectedFirmware
-        lastTime = now; deadline = now+60+max(0,openingTimeout-10); openDeadline = now+openingTimeout
+        lastTime = now; deadline = min(now+60+max(0,openingTimeout-10),until ?? .infinity); openDeadline = now+openingTimeout
     }
     init(coordinator: SubmissionCoordinator, now: TimeInterval, openingTimeout: TimeInterval = 10) {
         self.coordinator = coordinator; expectedFirmware = ""
@@ -143,10 +146,7 @@ final class AccessoryStreamPump {
                     result = reader!.summary; succeeded = true; terminal = true
                 }
             }
-        } catch {
-            readinessRefusal = reader?.readinessRefusal
-            stop("Read-only preflight stopped: \(error); no retry")
-        }
+        } catch { stop("Read-only preflight stopped: \(error); no retry") }
     }
     func stop(_ reason: String) {
         guard !terminal else { return }

@@ -92,6 +92,44 @@ let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().
 try FileManager.default.createDirectory(at:root,withIntermediateDirectories:true)
 defer { try? FileManager.default.removeItem(at:root) }
 func store(_ name: String) throws -> JobJournal { try JobJournal(url:root.appendingPathComponent(name+".sqlite")) }
+do {
+    let journal = try store("same-name-review"), binding = try save(journal), clock = Time()
+    let different = SimulatedPrinter(deviceID:String(repeating:"08",count:16)), intended = SimulatedPrinter()
+    let duplicateName = "Sprocket Select"
+    func review(_ peer: SimulatedPrinter) throws -> AccessoryStreamPump {
+        let pump = try AccessoryStreamPump(expectedDeviceID:binding.device,expectedFirmware:peer.firmware,now:clock.now,until:clock.now+60)
+        let driver = AccessoryStreamDriver(pump:pump,io:IO(peer),clock:{ clock.now },update:{ _ in })
+        drive(driver,clock); return pump
+    }
+    let wrong = try review(different)
+    check(wrong.identityMismatch && wrong.verified == nil)
+    check(different.requests == [[4,1],[4,9],[4,6]])
+    let matched = try review(intended)
+    let destination = SavedPrintDestination(binding:binding,printer:matched.verified!,connection:.accessory(2),displayName:duplicateName)!
+    check(destination.isCurrent(for:binding,on:[.accessory(1),.accessory(2)],now:clock.now))
+    check(!destination.isCurrent(for:binding,on:[.accessory(1)],now:clock.now)) // disconnect leaves only the same-name printer
+    check(!destination.isCurrent(for:binding,on:[.accessory(1),.accessory(3)],now:clock.now)) // reconnect uses a different connection ID
+    check(!destination.isCurrent(for:binding,on:[.accessory(2)],now:clock.now+60))
+    check(!destination.isCurrent(for:binding,on:[.simulator],now:clock.now))
+    check(SavedPrintDestination(binding:binding,printer:try verify(different),connection:.accessory(1),displayName:duplicateName) == nil)
+    let updated = SimulatedPrinter(); updated.firmware = "NEW"
+    check(SavedPrintDestination(binding:binding,printer:try verify(updated),connection:.accessory(2),displayName:duplicateName) == nil)
+    check(different.requests.allSatisfy(ReadOnlyFrameGate.allows) && intended.requests.allSatisfy(ReadOnlyFrameGate.allows))
+    check(try journal.attemptState(binding.id) == nil && journal.record(binding.id) == nil)
+    // The connection was eligible for confirmation. A new clock refusal from
+    // the exact same printer must still block the coordinator before PrintStart.
+    intended.initialFlags = 1
+    let (pump,_) = try authorized(binding,journal,clock)
+    let driver = AccessoryStreamDriver(pump:pump,io:IO(intended),clock:{ clock.now },update:{ _ in })
+    drive(driver,clock)
+    check(pump.readinessRefusal.map(SavedPrintDestination.guidance(for:))?.contains("Sync clock, verify, then preflight") == true)
+    check(try journal.attemptState(binding.id) == "notSubmitted" && journal.record(binding.id) == nil)
+    check(intended.startCount == 0 && different.startCount == 0 && intended.uploadedData.isEmpty && different.uploadedData.isEmpty)
+    check(SavedPrintDestination.guidance(for:.batteryOrPower).contains("30%"))
+    check(SavedPrintDestination.guidance(for:.queuedJobs).contains("Wait"))
+    check(SavedPrintDestination.guidance(for:.printerStatus(flags:0,state:7,currentJob:16,queue:4,battery:70,power:1)).contains("idle"))
+    refuses { _ = try AccessoryStreamPump(expectedDeviceID:binding.device,expectedFirmware:intended.firmware,now:clock.now,until:clock.now) }
+}
 for empty in [false,true] {
     let j = try store("success-\(empty)"), b = try save(j), clock = Time(), peer = SimulatedPrinter()
     peer.requireEmptyFinal = empty

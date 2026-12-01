@@ -30,7 +30,7 @@ struct PrintSavedJobView: View {
                 #if targetEnvironment(simulator)
                 Text("SIMULATOR · memory printer only").font(.headline).foregroundStyle(.orange)
                 #else
-                Text("This action prints one physical photo").font(.headline)
+                Text("Review your saved photo").font(.headline)
                 #endif
                 if let review {
                     if let preview { Image(uiImage:preview).resizable().scaledToFit().frame(maxHeight:260).frame(maxWidth:.infinity) }
@@ -38,19 +38,20 @@ struct PrintSavedJobView: View {
                     Text("The saved photo shown here is the exact JPEG that will be sent. Fresh preflight must match its bound printer. Keep this screen visible and the phone unlocked until the result is known.")
                     Text("If interrupted, the outcome may be uncertain even if a photo prints. This job will not automatically retry. Stopping the connection cannot promise to stop paper already accepted by the printer.").font(.caption)
                     if !confirmed && review.attempt == nil {
-                        Button("Refresh connected printers") { connection.refresh() }.disabled(connection.active)
-                        #if targetEnvironment(simulator)
-                        Button("Confirm simulated one-copy attempt") { confirmed = true; connection.simulatePrintOnce(review.binding) }
-                            .buttonStyle(.borderedProminent).disabled(connection.active).accessibilityIdentifier("confirm-one-print")
-                        #else
-                        ForEach(connection.accessories,id:\.connectionID) { accessory in
-                            Button("Print this photo once to \(accessory.name)") {
-                                confirmed = true; connection.submitOnce(accessory,reviewed:review.binding)
+                        Text(connection.printCheckMessage).accessibilityIdentifier("saved-printer-check-result")
+                        if let destination = connection.printDestination, destination.binding == review.binding {
+                            Text("Verified printer · \(destination.displayName)")
+                            Button(destination.connection == .simulator ? "Confirm simulated one-copy attempt" : "Print this photo once to \(destination.displayName)") {
+                                confirmed = connection.confirmSavedPrint(review.binding)
                             }.buttonStyle(.borderedProminent).disabled(connection.active)
                                 .accessibilityIdentifier("confirm-one-print")
+                        } else if connection.active {
+                            ProgressView()
+                            Button("Stop read-only check") { connection.stop() }
+                        } else {
+                            Button("Check saved printer read-only") { connection.checkSavedPrinter(review.binding) }
+                                .buttonStyle(.borderedProminent).accessibilityIdentifier("check-saved-printer")
                         }
-                        if connection.accessories.isEmpty { Text("No Select connected. Connect it using the main app or iPhone Bluetooth Settings, then refresh.") }
-                        #endif
                     } else {
                         Text("Confirmation handled. Check the saved result before taking any further action.").font(.headline).accessibilityIdentifier("print-confirmation-used")
                     }

@@ -58,45 +58,51 @@ private final class EADuplex: NSObject, AccessoryDuplex, StreamDelegate {
 /// Diagnostics/recovery stay read-only. Submission requires an explicit immutable
 /// saved binding and a freshly committed, single-use PrintPermit.
 final class NativeAccessoryAdapter {
+    enum Failure: Error { case connectionUnavailable }
     private var driver: AccessoryStreamDriver?
     private var timer: Timer?
     private let clock = { ProcessInfo.processInfo.systemUptime }
     var active: Bool { driver.map { !$0.closed } ?? false }
-    func preflight(_ accessory: EAAccessory, expectedDeviceID: String? = nil,
+    func preflight(_ accessory: EAAccessory, expectedDeviceID: String? = nil, until: TimeInterval? = nil,
                    update: @escaping (AccessoryStreamPump) -> Void) throws {
-        let pump = try AccessoryStreamPump(expectedDeviceID:expectedDeviceID,expectedFirmware:accessory.firmwareRevision,now:clock())
-        try start(accessory,pump:pump,update:update)
+        let pump = try AccessoryStreamPump(expectedDeviceID:expectedDeviceID,expectedFirmware:accessory.firmwareRevision,now:clock(),until:until)
+        start(try connectedDuplex(accessory),pump:pump,update:update)
     }
     func recover(_ accessory: EAAccessory, id: UUID, journal: JobJournal,
                  update: @escaping (AccessoryStreamPump) -> Void) throws {
         let coordinator = try SubmissionCoordinator(recover:id,journal:journal,now:clock())
-        try start(accessory,pump:AccessoryStreamPump(coordinator:coordinator,now:clock()),update:update)
+        start(try connectedDuplex(accessory),pump:AccessoryStreamPump(coordinator:coordinator,now:clock()),update:update)
     }
     /// Called only by the saved-photo confirmation screen, never from lifecycle,
     /// reconnection, diagnostics, preparation or restoration of saved jobs.
-    func submitOnce(_ accessory: EAAccessory, reviewed: JobBinding, journal: JobJournal,
+    func submitOnce(_ accessory: EAAccessory, confirmation: SavedPrintDestination, journal: JobJournal,
                     update: @escaping (AccessoryStreamPump) -> Void) throws {
         precondition(Thread.isMainThread)
-        guard !active, accessory.isConnected, accessory.modelNumber == "HPISPSLE",
-              accessory.firmwareRevision == reviewed.firmware,
-              accessory.protocolStrings.contains("com.hp.protocol.lifestyle") else { throw JobJournal.Failure.blocked }
+        let reviewed = confirmation.binding
+        let io = try connectedDuplex(accessory)
+        guard accessory.isConnected else { throw Failure.connectionUnavailable }
+        guard accessory.firmwareRevision == reviewed.firmware,
+              confirmation.isCurrent(for:reviewed,on:[.accessory(accessory.connectionID)],now:clock()) else { throw JobJournal.Failure.blocked }
         let permit = try journal.authorizePrintOnce(reviewed)
         do {
             let coordinator = try SubmissionCoordinator(boundJob:reviewed.id,journal:journal,now:clock(),authorization:permit)
             let pump = try AccessoryStreamPump(coordinator:coordinator,permit:permit,journal:journal,now:clock())
-            try start(accessory,pump:pump,update:update)
+            start(io,pump:pump,update:update)
         } catch {
             try? journal.finishPrintAttempt(reviewed.id)
             throw error
         }
     }
-    private func start(_ accessory: EAAccessory, pump: AccessoryStreamPump,
-                       update: @escaping (AccessoryStreamPump) -> Void) throws {
+    private func connectedDuplex(_ accessory: EAAccessory) throws -> EADuplex {
         precondition(Thread.isMainThread)
         guard !active, accessory.isConnected, accessory.modelNumber == "HPISPSLE",
               accessory.protocolStrings.contains("com.hp.protocol.lifestyle"), let io = EADuplex(accessory:accessory) else {
-            throw ReadOnlyPreflight.Failure.invalid("Select session/streams unavailable; no retry")
+            throw Failure.connectionUnavailable
         }
+        return io
+    }
+    private func start(_ io: EADuplex, pump: AccessoryStreamPump,
+                       update: @escaping (AccessoryStreamPump) -> Void) {
         let candidate = AccessoryStreamDriver(pump:pump,io:io,clock:clock) { [weak self] result in
             if result.terminal { self?.timer?.invalidate(); self?.timer = nil }
             update(result)

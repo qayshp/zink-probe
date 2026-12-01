@@ -16,7 +16,9 @@ from iOS still need the first controlled print. The implementation is experiment
    use quality 100, then **Bind a printer draft — no printing**, run the explicit
    read-only check and save. Saving still uses no paper.
 4. Open **Review one-photo print**. Inspect the exact saved JPEG preview, layout,
-   quality, sampling, byte count, firmware and job ID. One copy is fixed.
+   quality, sampling, byte count, firmware and job ID. One copy is fixed. Tap
+   **Check saved printer read-only**. The confirmation appears only when the
+   saved identity and firmware match a connected Select and it is ready.
 5. **Print this photo once to Sprocket Select** is the physical-print confirmation.
    It records a one-attempt authorization, opens native streams, and performs fresh
    full preflight against the saved identity before any print command.
@@ -27,6 +29,11 @@ Read-only diagnostics never grant a print permit. No print starts on sharing,
 preparation, saving, review, reconnection, view appearance or app launch. An absent
 accessory must be connected through the main app/Settings before confirming.
 Clock-invalid preflight still stops; clock sync remains a separate main-app action.
+Missing connections, low battery, and busy/paused or queued jobs get follow-up
+instructions. The precheck uses a single 60-second budget for the connected
+candidates and proceeds past a confirmed identity mismatch. Only the matched
+connection can enable confirmation, for up to 60 seconds after checking. A
+disconnect or dismissal invalidates it without claiming the draft.
 
 If interrupted or uncertain, **do not create another copy to retry**. The same job
 cannot be authorized again. Saved printer drafts offers read-only reconciliation
@@ -98,6 +105,13 @@ final, lost start/properties/final replies, wrong printer, paused preflight,
 cancellation after PrintStart, every first-mutation frame prefix, read-only recovery,
 reuse refusal, review mismatch, failed authorization storage, four abrupt process
 exits (reserved, started, pending and uploaded), and competing process confirmations.
+The saved-review regression checks two simulated Selects with identical names and
+different wire identities. It rejects the other Select and a disconnect/reconnect
+before confirmation without consuming a permit or sending the photo. It also
+checks a changed firmware, an expired confirmation, and a clock-invalid response
+on the new post-confirmation session. The new check was tested offline. Two
+physical same-name Selects and a physical disconnect at confirmation remain
+unverified.
 Existing coordinator/journal/accessory/Share-flow tests remain in CI.
 
 The simulator-only **Saved print test** opens the actual saved-draft/review views.

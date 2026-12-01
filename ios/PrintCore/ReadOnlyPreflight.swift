@@ -90,6 +90,7 @@ struct ReadOnlyPreflight {
         return reader
     }
     var identityBound: Bool { expectedID != nil }
+    var identityMismatch: Bool { !deviceID.isEmpty && expectedID.map { $0 != deviceID } == true }
     var readinessEvaluated: Bool { requireReady }
     var summary: String {
         if !requireReady { return "Read-only observation collected: flags=\(flags), state=\(printerState), queue=\(queueState), pages=\(pages). Submission readiness was not evaluated." }
