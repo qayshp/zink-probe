@@ -1,25 +1,53 @@
 # Linux Bluetooth adapter
 
-2026-10-24. `LinuxRfcommStream` connects the portable engine to an HP Sprocket
-Select through a Linux RFCOMM socket. `zink-linux-check` exposes only read-only
-printer inspection. This is a transport milestone, not an installed OS print
-queue or a claim of physical printing through the portable engine.
+`LinuxRfcommStream` connects the portable engine to an HP Sprocket Select
+through Classic Bluetooth RFCOMM. Begin with `zink-linux-check` for read-only
+inspection. A successful check establishes the connection and the printer's
+identity. The [unified CLI](UNIFIED_CLI.md#real-job-workflow) provides direct
+submission separately. Two historical Linux checks passed, and a later
+unified CLI check timed out before exchanging protocol frames. Physical
+printing on Linux remains unverified. [Recorded Linux adapter checks](experiments/linux-adapter/README.md)
+· [Unified CLI validation](experiments/unified-cli/README.md#read-only-physical-checks)
 
 ## Install and check
 
-Use Python 3.11+ built with Bluetooth socket support on Linux, a Bluetooth controller that supports BR/EDR (Classic),
-BlueZ, and a printer already paired on that controller:
+You need a BR/EDR (Classic) Bluetooth controller, BlueZ, and Python 3.11+
+built with native Bluetooth sockets. Check the Python you intend to use
+before creating its virtual environment. If the check fails, try your
+distribution's Python. Installing a package with pip cannot add the missing
+socket constants.
 
 ```sh
-python -m pip install -e '.[linux]'
-zink-linux-check --address AA:BB:CC:DD:EE:FF --device-id YOUR_32_HEX_DIGIT_DEVICE_ID --adapter hci0
+python3 --version
+python3 -c 'import socket; raise SystemExit(0 if all(hasattr(socket, name) for name in ("AF_BLUETOOTH", "BTPROTO_RFCOMM")) else "This Python lacks Linux RFCOMM socket support")'
+python3 -m venv .venv
+.venv/bin/python -m pip install '.[linux]'
 ```
 
-Replace the placeholders with the **Classic MAC reported by the printer protocol**
-and its fixed 16-byte protocol device ID from a trusted earlier probe. Do not use
-a macOS CoreBluetooth UUID, identify a printer solely by name, or substitute the
-simulator's ID. The command verifies the Select model and expected identity again
-after connecting, before proceeding to capabilities/configuration/status.
+Run the install command from the checkout, or install the downloaded
+`.whl[linux]` in that environment. Use `[images,linux]` if you also want to
+prepare photos or use the unified CLI to submit them.
+
+You need the Select's **Classic MAC** and **32-hex protocol device ID**.
+Use a trusted record for this same printer or run the
+[read-only macOS probe](README.md#discover-and-probe) on a Mac. In the probe's
+successful JSON result, use `rfcomm.identity.bluetooth_mac` and
+`rfcomm.identity.device_id`. The
+initial discovery probe is macOS-only, so a Linux-only first-time user without
+these values can run offline image preparation and simulation while they arrange
+access to a Mac. Keep the two identifiers and raw logs private.
+
+Wake the Select and pair that Classic address in your Linux Bluetooth manager.
+If an unpaired entry disappears before pairing completes, keep discovery open
+while pairing. Then replace both placeholders and run a single read-only check.
+
+```sh
+.venv/bin/zink-linux-check --address PRINTER_MAC --device-id PROTOCOL_DEVICE_ID --sessions 1
+```
+
+If BlueZ knows the printer on multiple controllers, add `--adapter hciN`
+with the controller where you paired it. The command verifies the Select model
+and protocol ID before reading capabilities, configuration and status.
 
 The default is two fresh connections with a two-second gap. `--sessions 1` or `3`
 is also supported. A connection failure ends the sequence; the gap is not an
@@ -59,10 +87,9 @@ resume, cancel or arbitrary-command option.
 
 Raw frames and identities go to an exclusive, private JSONL file under ignored
 `logs/`, or a new path specified with `--log`. Standard output omits the printer
-MAC, device ID and custom name. The raw stream itself is an I/O implementation,
-not a policy boundary: applications must deliberately choose `ReadOnlySession`
+MAC, device ID and custom name. Applications must choose `ReadOnlySession`
 for diagnostics or `FramedSession` plus `JobEngine` for a separately authorized
-job. No real-printer submission CLI is introduced here.
+job. Use the unified CLI for the real-printer submission workflow.
 
 ## Socket and lifecycle behavior
 
@@ -160,10 +187,10 @@ its limits are recorded in [the experiment report](experiments/linux-adapter/REA
   the Linux pip extra cannot add missing compiled-in socket support. Successful
   simulation cannot supply missing radio hardware.
 
-BLE discovery, automatic pairing, dynamic SDP channel selection, Windows native
-transport, OS queues and IPP/PAPPL integration remain separate work. Physical
-bulk-upload throughput, printing and mid-print radio-loss behavior through this
-Linux adapter require separately authorized hardware acceptance tests.
+Linux-native BLE identity discovery, managed printer profiles and automatic
+pairing remain separate work. The Linux [CUPS queue](LINUX_PRINT_QUEUE.md)
+currently captures to disk. Physical bulk-upload throughput, print output
+and mid-print radio-loss behavior through this adapter remain unverified.
 
 Primary interfaces: [Python RFCOMM address format](https://docs.python.org/3.11/library/socket.html),
 [BlueZ RFCOMM protocol](https://github.com/bluez/bluez/blob/master/doc/rfcomm-protocol.rst),

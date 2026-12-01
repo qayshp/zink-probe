@@ -6,7 +6,17 @@ command-line backend, not an installed OS print queue.
 
 ## Install
 
-Inside a virtual environment in this repository:
+For the downloadable wheel and a complete preview-to-print example, use the
+[first-print guide](FIRST_PRINT.md). For a source install, open the repository
+folder after cloning it or choosing **Code → Download ZIP** and extracting it.
+[Repository source](https://github.com/qayshp/zink-probe)
+
+On macOS or Linux, check that `python3 --version` is 3.11 or later (use the
+versioned executable if needed), then run `python3 -m venv .venv` and
+`source .venv/bin/activate`. On Windows PowerShell, check
+`py -3 --version`, run `py -3 -m venv .venv`, and use
+`.\.venv\Scripts\python.exe` in place of `python` below if your environment
+is not activated. Run the install command for your host.
 
 | Host | Command |
 | --- | --- |
@@ -41,9 +51,9 @@ the private trace retains full identity, capability and configuration replies.
 
 Real operations need existing OS pairing, the protocol-reported **Classic MAC**,
 and the known **32-hex protocol device ID**. The plan carries the ID for later
-submission/reconciliation. Use existing diagnostic discovery/probing to obtain
-trusted values; portable discovery/pairing are separate future work. A macOS BLE
-UUID is not a Classic MAC. `--transport auto` chooses this host's native adapter;
+submission/reconciliation. Use the [read-only identity instructions](FIRST_PRINT.md#get-the-printer-identity-for-desktop-printing)
+to obtain both values on a Mac or reuse an existing trusted record. A macOS BLE
+UUID is used for discovery selection. `--transport auto` chooses this host's native adapter;
 explicit `macos`, `linux`, or `windows` must match the running OS. `--adapter`
 optionally selects Linux `hciN` or a Windows local-radio MAC. Pairing and radio
 power are never changed by these commands.

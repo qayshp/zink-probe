@@ -1,10 +1,14 @@
 # Linux CUPS capture queue
 
-2026-10-26. ColorBerry (Debian 12, ARM64) now has a native build, an enabled
-systemd user service, and a system CUPS queue named
-**HP_Sprocket_Select_Preserve_Edges_Capture**. Its display name is
-**HP Sprocket Select (Preserve edges) (capture)**. This queue saves prepared
-images locally; it cannot be used for physical printing in this milestone.
+This queue sends one page from CUPS to a local bridge that saves a prepared
+photo and preview. Choose the [direct Bluetooth CLI workflow](UNIFIED_CLI.md#real-job-workflow)
+to attempt a physical print on Linux. The current CUPS installer configures
+capture only, and physical printing through the Linux adapter remains
+unverified.
+
+The capture path was validated on ColorBerry (Debian 12, ARM64) with a native
+build, a systemd user service, and a CUPS queue named
+**HP_Sprocket_Select_Preserve_Edges_Capture**.
 
 The actual CUPS PDF → PWG raster → PAPPL → Python preparation path passed
 portrait and landscape captures at JPEG quality 100 / 4:4:4. A two-page document
@@ -27,25 +31,35 @@ queue installer. This capture milestone deliberately has no live-mode switch,
 printer identity, Bluetooth pairing step, or automatic retry. The exact cause
 of the CUPS/backend status translation has not yet been traced.
 
-## Capture-first setup
+## Install the capture queue
 
-The [POSIX build guide](POSIX_PRINT_QUEUE.md) covers the pinned private native
-libraries. On Debian, the system spooler additionally needs `cups cups-client
-cups-filters`; `libavahi-client-dev python3-venv` support this build/environment.
-On ColorBerry those six requested packages and their package-manager dependencies
-were installed with explicit authorization. No general system upgrade, password
-change, SSH hardening, user-group change or unrelated service repair was done.
-The separately built libcups/PAPPL libraries remain private; they do not replace
-the system CUPS libraries.
+Run from the project checkout as the user who will run the capture service.
+You need Python 3.11+ with `venv`, an active systemd user session and a running
+CUPS spooler. On Debian and Ubuntu, the spooler path uses the `cups`,
+`cups-client` and `cups-filters` packages. The [POSIX build guide](POSIX_PRINT_QUEUE.md)
+covers the native bridge, runtime dependencies and source build. Use a source
+build on Debian 12 because the Ubuntu download needs a newer glibc. The
+bridge uses its own PAPPL/libcups libraries alongside the system CUPS spooler.
 
-Create a Python environment and install this project with its image extra, then:
+### Prepare the service
+
+Set `ZINK_BRIDGE` to the executable you checked with `--version` in the
+POSIX build guide. Use a persistent path so the service can restart after login
+or a reboot.
 
 ```sh
-python native/install_linux_capture.py \
-  --binary /absolute/path/native-build/zink-ipp \
-  --python /absolute/path/venv/bin/python
+ZINK_BRIDGE="$PWD/logs/native-build/zink-ipp"
+python3 --version
+python3 -m venv .venv
+.venv/bin/python -m pip install '.[images]'
+systemctl --user show-environment >/dev/null
+lpstat -r
+
+.venv/bin/python native/install_linux_capture.py \
+  --binary "$ZINK_BRIDGE" --python "$PWD/.venv/bin/python" --plan-only
 ```
 
+Review the plan, then run the same command without `--plan-only`.
 The installer defaults to Preserve edges, port 8632, and
 `~/.local/share/zink-probe/preserve-edges-capture`. It creates private capture
 directories and an enabled `zink-select-preserve-edges-capture.service` under
@@ -53,13 +67,19 @@ directories and an enabled `zink-select-preserve-edges-capture.service` under
 `NoNewPrivileges` and allows Unix/IP socket families; its capture configuration
 contains no device address or identity. It listens only on `127.0.0.1`.
 
-`--plan-only` displays the paths, unit and registration command without making
-changes. The installer refuses existing data or an existing unit rather than
-overwriting jobs. `--layout fill --port 8631` can prepare a distinct borderless
-capture profile; only Preserve edges was installed on ColorBerry.
+`--plan-only` displays the paths, unit and registration command. The installer
+refuses existing data or an existing unit rather than overwriting jobs.
+`--layout fill --port 8631` prepares a distinct Borderless capture profile.
+ColorBerry validated the Preserve edges profile.
 
-The installer prints the separate CUPS registration command. On Debian,
-`lpadmin` is under `/usr/sbin` and registration requires administrator access:
+### Register in CUPS
+
+Once the service is running, use the `lpadmin` command it printed. Check
+`lpstat -v` first for an existing queue with the same name so you only register
+a new queue. Add `sudo` if your CUPS setup requires administrator access. The
+example below registers the default profile with a readable description.
+Use the generated command if you chose a different port or layout.
+[OpenPrinting CUPS administration guide](https://openprinting.github.io/cups/doc/admin.html)
 
 ```sh
 sudo /usr/sbin/lpadmin -p HP_Sprocket_Select_Preserve_Edges_Capture -E \
@@ -73,15 +93,22 @@ password is handled or stored by the installer. ColorBerry's normal user was
 denied registration, so the one queue-registration action was separately
 authorized and performed as administrator. The service itself stayed unprivileged.
 
-User lingering was already enabled on ColorBerry; it was not changed. The service
-was tested across a restart, not an operating-system reboot. On systems without
-lingering, the user manager may stop after logout; choose the desired lifecycle
-before treating the queue as continuously available.
+Keep the service's Linux user logged in for the first capture. The service was
+tested across an idle restart on ColorBerry. Behavior after logout depends on
+the host's systemd user-session configuration.
 
-## Actual-spooler validation
+## Send a first capture
+
+Run the validation command below to send two synthetic one-page PDFs through
+the registered CUPS queue and confirm the expected two-page rejection. The
+validator checks that it is using the capture service before submitting any
+document. For the Borderless profile, use `--queue
+HP_Sprocket_Select_Borderless_Capture`, `--service
+zink-select-fill-capture.service`, `--port 8631` and the data path
+`~/.local/share/zink-probe/fill-capture`.
 
 ```sh
-python native/validate_linux_capture.py \
+.venv/bin/python native/validate_linux_capture.py \
   --root ~/.local/share/zink-probe/preserve-edges-capture \
   --output logs/linux-cups-validation
 ```
@@ -101,8 +128,10 @@ attribute and timed out after a successful portrait capture. That result was
 retained; the corrected run passed with two more captures and one rejection.
 There are three synthetic completed captures in the installed directory.
 
-Captures are under `jobs/<id>/image.jpg`, `preview.png`, `safe-area-preview.png`
-and their manifests/receipts. The violet safe-area guide is never in the JPEG.
+Under the service's data directory, open `jobs/<id>/preview.png` or
+`jobs/<id>/safe-area-preview.png`. The prepared photo is `jobs/<id>/image.jpg`.
+Check the validator's `validation.json` for capture receipts and CUPS states.
+The violet safe-area guide is never in the JPEG.
 The complete rendered page receives the conservative inset; cropping already
 performed by the application cannot be undone by the queue. Physical edge
 retention has not been validated by this capture test.

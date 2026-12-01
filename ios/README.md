@@ -1,38 +1,94 @@
-# iOS Select probe and Share preparation experiment
+# iOS setup and first print
 
-A native SwiftUI app and embedded Share extension, separate from the Python
-engine. The main app supports passive connection tests, fixed firmware/status
-reads, a bounded read-only preflight and an explicitly selected clock-sync action.
-The extension prepares a shared photo, tests its own accessory connection and
-offers an explicitly confirmed submission simulation. Build 13 adds a native
-read-only stream adapter, full Share preflight and durable printer-bound drafts.
-Build 14 adds explicitly confirmed one-copy submission from a saved draft, with
-a durable single-use authorization. The user subsequently reported one successful
-iPhone print; the historical build notes retain the evidence available at each
-milestone and are not a new device trace.
-Build 15 adds an independent [bounded CoreBluetooth check](BLE_CHECK.md) in both
-the app and Share extension. It can only read identity/status/capabilities and
-perform connection-local negotiation; it has no BLE job-submission path.
-The separately installed [Select BLE Check control](BLEOnlyProbe/README.md)
-reuses that diagnostic without External Accessory linkage or protocol
-declarations. On 2026-11-18 both main apps and both Share extensions physically
-passed the fixed read-only sequence, including the isolated product's two
-processes. See the [physical BLE record](ble-tests/PHYSICAL_VALIDATION.md).
-No BLE job, image or print was sent; existing phone pairing history was retained.
-The subsequent [native BLE coordinator adapter](BLE_SUBMISSION.md) reuses the
-durable single-job path and is tested against a simulated packet peer. Ordinary
-builds disable BLE submission. The [standalone opt-in BLE pilot](BLEOnlyProbe/README.md#one-sheet-ble-pilot)
-provides a confirmed one-sheet submission path and is awaiting a physical trial.
-Build 16 adds [read-only native BLE preflight](BLE_PREFLIGHT.md) in the main app
-and Share extension. Discovery/identity and the adapter check require separate
-explicit taps. Strict readiness rules, including the time-invalid flag, remain
-unchanged; this screen has no printing or settings action.
-Historical build notes below retain the evidence and boundaries for each milestone.
+Start with **Select Probe** in the Photos Share sheet to print to an **HP
+Sprocket Select**. This is a development build. The user reported one physical
+iPhone print through this path on the tested setup. A clean install and first
+connection with a new signing identity and an unfamiliar phone still need
+validation.
+
+| App | Where to start | Evidence |
+| --- | --- | --- |
+| **Select Probe** | Photos → Share one image → **Select Probe** in the app row. Printing uses Apple's External Accessory connection. | One user-reported physical print. |
+| **Select BLE Check** | Open the app or its Share entry for read-only Bluetooth LE checks. | Physical identity and status checks. |
+| **Select BLE Pilot** | Open the opt-in app on the Home Screen → **Prepare one BLE print**. Its Share extension only runs diagnostics. | Physical discovery, clock sync, and print review. Transfer and completion were exercised in simulation. Physical paper output remains unverified. |
+
+The phone already knew the printer during the physical BLE tests. See the
+[physical BLE record](ble-tests/PHYSICAL_VALIDATION.md) and
+[BLE Pilot installation and trial](BLEOnlyProbe/README.md#one-sheet-ble-pilot).
+
+## Install Select Probe on an iPhone
+
+You need a Mac with Xcode that supports your connected iPhone, an Apple Account
+that Xcode can use for development signing, and an iPhone running iOS 16 or later.
+Use the source checkout for a phone installation. The device archives from
+GitHub Actions are unsigned `.app` bundles and require signing and provisioning.
+The separate simulator archive cannot connect to a physical Select.
+[iOS workflow artifacts](https://github.com/qayshp/zink-probe/actions/workflows/ios-probe.yml) ·
+[Apple's device setup guide](https://developer.apple.com/documentation/xcode/running-your-app-on-simulated-or-physical-devices)
+
+1. From the repository root, open
+   `ios/SelectAccessoryProbe/SelectAccessoryProbe.xcodeproj` in Xcode. Sign in
+   under **Xcode → Settings → Apple Accounts** and connect and unlock your iPhone.
+2. In **Signing & Capabilities**, enable **Automatically manage signing** and
+   assign the same team to the **SelectAccessoryProbe** and **SelectShare**
+   targets. If the supplied identifiers are unavailable to your team, give the
+   app a unique bundle ID and the extension that same ID with a `.Share` suffix.
+   Keep the same team and identifiers for subsequent development builds so the
+   phone retains the same app identity and saved drafts.
+3. Select the **SelectAccessoryProbe** scheme and the physical iPhone as the run
+   destination. Choose **Product → Run**. Trust the Mac and enable Developer Mode
+   on the iPhone if Xcode asks, then run again. Open **Select Probe** on the phone.
+   [Apple's Developer Mode guide](https://developer.apple.com/documentation/xcode/enabling-developer-mode-on-a-device)
+
+## Print one photo from Photos
+
+1. Turn on the Select, load paper, and keep it awake and near the phone. Charge
+   it to at least 30%. Close other apps or computer sessions currently
+   communicating with it.
+2. In **Select Probe**, allow Bluetooth access if prompted, then tap **Refresh
+   connected accessories**. If your Select is missing, use **Find Sprocket with
+   Apple picker** or connect it in **Settings → Bluetooth**, then return and
+   refresh. Under your Select's `com.hp.protocol.lifestyle` entry, tap **Run
+   read-only preflight** and wait for it to finish. If only the printer's clock
+   blocks the check (`flags=0x00000001`), **Sync clock, verify, then preflight**
+   sends the iPhone's time and time zone to the printer. Finish that separate
+   action before opening Share.
+3. In Photos, open one image, tap **Share**, then select **Select Probe** in the
+   horizontal app row or **More**. The extension bundle is named **Prepare for
+   Select**. If the Select is missing in the extension, connect it from the main
+   app or Settings, close that connection test, reopen Share, and refresh.
+4. Inspect the preview and choose a layout. **Preserve edges** leaves room for
+   printer trim and may leave a white margin. Tap **Bind a printer draft — no
+   printing**, **Check [printer name] read-only**, and, after full preflight
+   passes, **Save bound draft — no printing**.
+5. Tap **Saved printer drafts → Review one-photo print** for the draft you just
+   saved. Check the exact photo preview and selected printer. If the printer is
+   absent, use **Refresh connected printers**. If more than one Select has the
+   same name, leave only the intended printer connected before continuing.
+   **Print this photo once to [printer name]** is the action that can consume a
+   sheet. Keep the iPhone unlocked and the review screen visible until the
+   result appears. Confirm physically that a sheet came out.
+
+To reopen a prepared job, share one image again and choose **Select Probe →
+Connection test → Saved printer drafts**. If an attempt is uncertain, keep its
+draft and try **Recover saved job read-only** with the same connected printer.
+Recovery may have too little information to resolve the outcome. A lost link or
+a stopped session can leave the printer finishing a sheet. Creating another
+draft to repeat an uncertain job risks a duplicate.
+
+## Diagnostics and historical validation
+
+The [CoreBluetooth check](BLE_CHECK.md) and [BLE adapter preflight](BLE_PREFLIGHT.md)
+read identity and readiness. The opt-in [BLE coordinator](BLE_SUBMISSION.md) uses
+the separate BLE Pilot for experimental image submission. The dated build notes
+below describe the evidence available for each milestone.
 
 ## Safety and scope
 
-- Photo preparation, binding and simulation stay local. Real submission is offered
-  only by **Saved printer drafts → Review one-photo print → Print this photo once**.
+- Photo preparation and simulation stay local. Binding reads the selected printer
+  and saves the photo locally. Real submission is offered only by
+  **Saved printer drafts → Review one-photo print → Print this photo once to
+  [printer name]**.
   It grants one attempt for the exact saved JPEG, UUID and printer. There is no raw
   command input, automatic submission/retry, or global print-enable switch.
 - Main-app clock synchronization is a separately labeled write action. All other
@@ -55,15 +111,7 @@ Historical build notes below retain the evidence and boundaries for each milesto
 - Enumeration is not a raw Bluetooth radio scan. Pairing does not ensure a current
   accessory connection. No background execution mode is requested.
 
-## Build and run
-
-Open `SelectAccessoryProbe/SelectAccessoryProbe.xcodeproj` in Xcode. Choose your
-own development team and a unique bundle ID if necessary, select a physical
-unlocked iPhone, and Run. No signing team or provisioning profile is committed.
-The source currently uses `org.qayshp.zink.SelectAccessoryProbe`; this is our own
-app identity, not an impersonation of HP's app.
-
-Unsigned build (also run by CI):
+### Unsigned diagnostic build
 
 ```sh
 xcodebuild -project ios/SelectAccessoryProbe/SelectAccessoryProbe.xcodeproj \
@@ -78,7 +126,7 @@ sessions on other apps/computers. Do not assume an empty list proves rejection.
 1. Open **Select Probe**, approve its Bluetooth permission if prompted.
 2. Refresh connected accessories; if needed use Apple's picker or pair/connect
    in iOS Settings, return to the app, and refresh.
-3. Confirm the listed accessory is your Select. Tap **Passive test** for a
+3. Confirm the listed accessory is your Select. Tap **Passive connection test** for a
    no-write test, or **Read firmware once** for the bounded identity request.
 4. Wait for the bounded observation to finish; test another advertised protocol
    separately if needed. No photo or paper is needed.
@@ -127,8 +175,7 @@ Sources: [project IPA research](../IOS_EXPLORATION.md),
 - Dedicated CI compiles the iPhone target without signing. It cannot validate
   Bluetooth, pairing, manufacturer authorization, or a physical session.
 
-This app does not alter the existing desktop queues or printer settings. The
-user's authorization here is for this read-only feasibility test, not printing.
+This initial feasibility test was read-only and sent no print job.
 
 ## Physical session result — 2026-10-26
 
@@ -254,8 +301,9 @@ JPEG SOF header, not guessed from the quality setting. The six physical iPhone
 exports previously examined used 4:2:0 at 90/95 and 4:4:4 at 100; this observation
 is not an Apple API guarantee. Quality 100 remains lossy.
 
-**Prepare for Select** is an embedded Share extension. From Photos or another app,
-share one image, choose More if necessary, then Prepare for Select. It reuses the
+Build 6 introduced the embedded Share extension, whose bundle name is
+**Prepare for Select**. In Photos the Share sheet displayed **Select Probe** in
+the app row or **More** during physical validation. The extension reuses the
 same offline layout, quality, decoded-JPEG preview, safe-area guide and Save to
 Files controls. Done dismisses the extension. It accepts image data subject to the
 existing preparation limits (50 MB encoded, 80 MP source, bounded decode), and
@@ -306,8 +354,8 @@ connection/setup/readiness queries, not iOS print submission. No paper was used.
 Probe**, using the containing app name. Look for that label in the horizontal app
 row/More menu; “Prepare for Select” below is the extension bundle display name.
 
-The Share extension now includes a manual **Connection test** screen. From Photos,
-share one image → **Prepare for Select** (under More if needed) → **Connection test**
+Build 11 added a manual **Connection test** screen. From Photos,
+share one image → **Select Probe** (under More if needed) → **Connection test**
 in the preparation screen's toolbar. Sharing a photo does not open an accessory
 session automatically. The extension runs in its own process, not in Select Probe;
 main-app success does not establish extension access.
@@ -483,11 +531,11 @@ The confirmation was consumed once, the exact JPEG was acknowledged, and protoco
 completion stayed visible after the draft was archived. Signed iPhone and simulator
 builds passed. No physical print was sent by this development/test work.
 
-Use the [first-attempt instructions, safety boundaries and offline tests](authorization-tests/README.md).
-Keep Share visible and the phone unlocked for the first print. Read-only cancellation,
-locked-phone/Share-host termination and physical image-transfer/completion behavior
-remain to verify on the phone. The user initiates the first physical attempt; no
-automatic test print is scheduled or triggered by installation.
+The user subsequently reported one successful physical iPhone print through
+Share. This was a user report on the tested setup. Reproducibility on a fresh
+phone and physical interruption behavior remain open. See the
+[current first-photo steps](#print-one-photo-from-photos) and the
+[authorization design and offline tests](authorization-tests/README.md).
 
 ## Apps and Actions in the Share sheet
 

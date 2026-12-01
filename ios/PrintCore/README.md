@@ -1,11 +1,15 @@
 # Swift upload core — offline milestone
 
+For current first-print instructions and physical evidence, see the
+[iOS setup guide](../README.md). This file records the core's development
+milestones and their software tests.
+
 The later [BLE coordinator adapter](../BLE_SUBMISSION.md) reuses this core and
-its durable permits/journal with an injected packet transport. Native BLE printing
-is unconditionally disabled. The coordinator's optional transport-message bound
-is resolved after negotiation and before any job claim; accessory callers retain
-the previous default. BLE sessions also supply a bounded opening allowance while
-existing accessory opening deadlines remain unchanged.
+its durable permits/journal with an injected packet transport. The separate
+[experimental BLE Pilot](../BLEOnlyProbe/README.md#one-sheet-ble-pilot) enables
+submission in an opt-in build. The coordinator resolves the optional message
+bound after negotiation and before any job claim. BLE sessions also have a
+bounded opening allowance.
 
 This is the first native Swift print-transaction component for eventual iOS
 Share-sheet printing. It ports the payload sequencing in

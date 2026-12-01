@@ -1,16 +1,38 @@
-# BLE-only control app and Share extension
+# iOS Bluetooth LE check and one-sheet pilot
 
-**Select BLE Check** is a separate BLE control experiment using its own bundle
-identifiers `org.qayshp.zink.BLEOnlyProbe` and
-`org.qayshp.zink.BLEOnlyProbe.Share`. It can coexist with Select Probe without
-replacing that app or touching its saved drafts and job journal.
+**Select BLE Check** is the default build for read-only Bluetooth LE diagnostics.
+**Select BLE Pilot** is an opt-in, experimental one-sheet print app. For the
+first iPhone print route with physical evidence, start with the
+[Select Probe Share instructions](../README.md#print-one-photo-from-photos).
 
-By default both targets offer the shared CoreBluetooth diagnostic
+The BLE project uses its own app and extension identifiers
+(`org.qayshp.zink.BLEOnlyProbe` and `org.qayshp.zink.BLEOnlyProbe.Share`).
+The two BLE variants share those identifiers, so installing one can replace
+the other. **Select Probe** is a separate app with its own saved drafts and
+job journal.
+
+## Install and use Select BLE Check
+
+Follow the [iPhone and Xcode signing steps](../README.md#install-select-probe-on-an-iphone)
+with `ios/BLEOnlyProbe/BLEOnlyProbe.xcodeproj`. Assign the same development team
+to **BLEOnlyProbe** and **BLEOnlyShare**, use the **BLEOnlyProbe** scheme and
+your physical iPhone, and choose **Product → Run**. The deployment target is
+iOS 16. The unsigned CI archive is a build artifact for inspection.
+[iOS workflow artifacts](https://github.com/qayshp/zink-probe/actions/workflows/ios-probe.yml)
+
+1. Keep the Select awake and nearby. Open **Select BLE Check**, choose
+   **Scan for Select over BLE**, and grant Bluetooth access if asked.
+2. Select your printer and choose **Run read-only BLE check**. The result
+   covers identity and status and uses no paper.
+3. To test the extension, share one photo from Photos, choose
+   **Select BLE Check** in the app row or **More**, and repeat the scan and
+   check. The extension uses the presence of a single image to appear in
+   Share and leaves the image unread.
+
+Both targets offer the shared CoreBluetooth diagnostic
 [`BLEProbe.swift`](../SelectAccessoryProbe/BLEProbe.swift) and its
-[`BLEReadOnlyCheck`](../BLECore/BLEReadOnlyCheck.swift) sequence. The Share
-extension is offered for one image and deliberately leaves that image unread.
-Neither target declares or links External Accessory or uses background modes.
-Opening either UI starts no scan, connection or application write.
+[`BLEReadOnlyCheck`](../BLECore/BLEReadOnlyCheck.swift) sequence. The checks
+start only when you tap the corresponding action.
 
 The control is useful because a BLE connection in the existing Select Probe
 product could coexist with an already-declared External Accessory route.
@@ -29,17 +51,6 @@ xcodebuild -project ios/BLEOnlyProbe/BLEOnlyProbe.xcodeproj \
   -scheme BLEOnlyProbe -destination 'generic/platform=iOS' \
   -derivedDataPath build/ios-ble-only CODE_SIGNING_ALLOWED=NO build
 ```
-
-For installation, open the project in Xcode, select your own development team and
-physical phone, and use ordinary development signing. No team or provisioning
-profile is committed. The current build number is 4 and deployment target is iOS 16. Installation
-and opening a UI do not authorize automatic device tests.
-
-For a deliberate physical test, open **Select BLE Check**, tap **Scan for Select
-over BLE**, select the printer after the bounded scan, then tap **Run read-only
-BLE check**. Share the report when finished. To test the extension independently,
-share one photo from Photos, choose **Select BLE Check** in the application row,
-and repeat the explicit scan/check. The shared image is not read or sent.
 
 Validation during development: an unsigned generic physical-iOS build passed
 for both targets. Built Info.plists contain Bluetooth usage descriptions but
@@ -75,6 +86,22 @@ The package uses the ordinary Bluetooth permission. Apple's
 describe standard BLE through CoreBluetooth as outside the MFi program.
 App Store distribution remains a separate review question.
 
+Set up signing as above, then configure the **BLEOnlyProbe** app target in
+Xcode's **Build Settings** for **Debug**:
+
+| Build setting | Value |
+| --- | --- |
+| `ZINK_BLE_PILOT_CONDITION` (add as a user-defined setting) | `ZINK_EXPERIMENTAL_BLE_PRINT` |
+| `ZINK_BLE_APP_NAME` | `Select BLE Pilot` |
+
+Run the **BLEOnlyProbe** scheme on your unlocked iPhone and open **Select BLE
+Pilot** from the Home Screen. **Prepare one BLE print** is the pilot entry point.
+If the app opens directly to the read-only check, verify the two build settings
+for the app target and run it again. The Share extension in either variant
+offers diagnostics.
+
+For an unsigned build to inspect, use the same settings on the command line:
+
 ```sh
 xcodebuild -project ios/BLEOnlyProbe/BLEOnlyProbe.xcodeproj \
   -scheme BLEOnlyProbe -destination 'generic/platform=iOS' \
@@ -83,26 +110,19 @@ xcodebuild -project ios/BLEOnlyProbe/BLEOnlyProbe.xcodeproj \
   ZINK_BLE_APP_NAME='Select BLE Pilot' build
 ```
 
-Omit `CODE_SIGNING_ALLOWED=NO` and use your development team to build an
-installable package. The pilot condition applies only to the standalone app
-target. The normal build has no BLE print UI, and the embedded Share extension
-stays read-only in either build. The pilot uses the same bundle identifier as
-the standalone control and its own private job journal, separate from
-Select Probe's app and Share extension.
-
-For the first authorized physical trial:
+### First physical trial
 
 1. Use a small, known image and one awake Select with paper loaded.
-2. Open **Prepare one BLE print** and choose a photo. In Build 5 and later,
-   **Rotate left** and **Rotate right** turn the photo 90° at a time before
-   layout and show the resulting JPEG preview. In Build 6, **Save photo for
-   printing** stays visible below the preview, and optional compression
-   controls and file export are under **JPEG settings**. The saved photo stays
-   on the iPhone and reopens after an app relaunch.
-3. Tap **Find a Select** and choose the intended printer. The pilot runs the
-   identity and readiness checks in sequence and binds the draft only after
-   they pass. If the clock is the only blocker, choose **Sync printer clock**,
-   confirm **Sync clock only**, then tap **Check printer again**.
+2. Open **Prepare one BLE print** and tap **Choose photo**. Select an image,
+   inspect the preview and use **Rotate left** or **Rotate right** if needed.
+   Keep **Preserve edges** if you want room for printer trim. Tap **Save photo
+   for printing**. Additional compression controls and file export are under
+   **JPEG settings**. The saved photo reopens after app relaunch.
+3. Tap **Find a Select**, wait for discovery, then tap **Check [printer name]**
+   for your Select. If none is found, wake the printer and tap **Scan again**.
+   The pilot runs the identity and readiness checks in sequence and binds the
+   draft only after they pass. If the clock is the only blocker, choose **Sync
+   printer clock**, confirm **Sync clock only**, then tap **Check printer again**.
    If an earlier unsubmitted draft is already saved for that Select, use
    **Discard earlier draft…** and confirm to remove the older draft. The new
    photo stays saved. Tap **Check printer again** to review it. An uncertain
@@ -110,8 +130,8 @@ For the first authorized physical trial:
 4. Choose **Review one-sheet print** and inspect the saved preview. **Print
    one sheet…** opens a separate confirmation with **Cancel**. The final
    **Print one sheet** tap authorizes one attempt. The app checks the selected
-   printer again before it sends the job. Keep the review open until the
-   result appears.
+   printer again before it sends the job. Keep the phone unlocked and the review
+   open until the result appears.
 5. Check the final protocol outcome and whether the expected photo physically
    emerges. In Build 6, **Share last print report** is available from the
    review for that attempt. It also stays under **Last print attempt** after
@@ -175,7 +195,7 @@ The phone had previously discovered this Select. First-time onboarding, image
 upload, and one-sheet BLE printing still need a physical trial. This session
 sent no print command or JPEG to the printer.
 
-Build 6 polishes the existing main-app workflow ahead of that trial. A small
+The current main-app workflow is ready for a controlled trial. A small
 outside-user pilot still depends on seeing one photo transfer over BLE, exactly
 one sheet emerge, and the app report an outcome consistent with that result.
 Discovery on a previously unused phone is a separate validation step.

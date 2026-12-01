@@ -1,16 +1,59 @@
 # macOS and Linux native queue foundation
 
-2026-10-26. The same PAPPL frontend used on Windows now has a reproducible
-macOS/Linux build and capture-only integration checks. A subsequent
-[Linux capture milestone](LINUX_PRINT_QUEUE.md) now installs a user service and
-system CUPS queue on ColorBerry and validates actual PDF spooling. macOS system
-queue/launch-agent installation remains future work. The build script itself
-does not install either OS queue. Existing Python Bluetooth adapters are
-unchanged; these tests never connect to a printer.
+## Choose a path
+
+| What you want to do | Where to start |
+| --- | --- |
+| Prepare a preview or try a simulated print | [Unified CLI](UNIFIED_CLI.md) |
+| Send one photo directly to the Select over Bluetooth | [Unified CLI real job workflow](UNIFIED_CLI.md#real-job-workflow). Both adapters have live read-only evidence. Physical printing through the unified CLI on macOS or Linux remains unverified. |
+| Exercise the Linux print system and save a preview on disk | [Linux CUPS capture queue](LINUX_PRINT_QUEUE.md) |
+| Exercise the macOS native bridge | Use the download or source build below and run the offline validation. The Mac Print-dialog queue is still a [proposed integration](MACOS_INTEGRATION_PLAN.md). |
+
+The PAPPL bridge builds on both operating systems and the tests use local IPP
+captures. The native binary alone does not register a queue or install a
+service. The existing Linux CUPS installer configures capture only.
+
+## Use a CI build
+
+Download the matching `zink-ipp-…` artifact from a successful
+[Native IPP queue build](https://github.com/qayshp/zink-probe/actions/workflows/native-queue.yml).
+Sign in to GitHub to download it. Unzip the workflow artifact, then extract the
+`.tar.gz` it contains into a directory you intend to keep if you will register a
+capture service. Check your machine with `uname -m`.
+
+| Build host | Architecture | Archive inside the artifact |
+| --- | --- | --- |
+| macOS 26 | Apple Silicon (`arm64`) | `zink-ipp-macos-arm64.tar.gz` |
+| macOS 26 | Intel (`x86_64`) | `zink-ipp-macos-x64.tar.gz` |
+| Ubuntu 24.04 | `aarch64` | `zink-ipp-linux-arm64.tar.gz` |
+| Ubuntu 24.04 | `x86_64` | `zink-ipp-linux-x64.tar.gz` |
+
+On macOS, the executables use Homebrew's standard architecture-specific
+paths for `jpeg-turbo`, `libpng`, and `openssl@3`. On Linux, check the extracted
+binary with `ldd` if it reports missing shared libraries. Both Ubuntu builds
+in the [verified four-architecture run](https://github.com/qayshp/zink-probe/actions/runs/46135634286)
+require a `GLIBC_2.38` symbol, whereas Debian 12 uses glibc 2.36. For Debian 12
+or when these system-library assumptions do not match your host, build on
+the target system using the next section. [Debian 12 glibc package](https://packages.debian.org/bookworm/libc6)
+
+From the project checkout, replace the archive path and confirm the helper
+starts. This version check opens no listener.
+
+```sh
+mkdir -p logs
+mkdir logs/native-download
+tar -xzf "/absolute/path/to/zink-ipp-PLATFORM.tar.gz" -C logs/native-download
+logs/native-download/zink-ipp --version
+```
+
+The archive is a development build with the executable, build metadata and
+license notices. The [offline checks](#offline-validation) also require the
+repository scripts and Python image worker.
 
 ## Build in a private directory
 
-Use Python 3.11+, a C compiler, make, Git, tar and pkg-config. On macOS, install
+Run these commands from the project checkout. Use Python 3.11+, a C compiler,
+make, Git, tar and pkg-config. On macOS, install
 Homebrew `pkgconf jpeg-turbo libpng openssl@3`. On Debian/Ubuntu, install
 `build-essential pkg-config libavahi-client-dev libjpeg-dev libpng-dev libssl-dev
 zlib1g-dev`. The Linux development host was unavailable for the initial build
@@ -23,7 +66,7 @@ Obtain the upstream source repositories and build an isolated snapshot:
 ```sh
 git clone https://github.com/michaelrsweet/pappl.git build-pappl
 git clone https://github.com/OpenPrinting/libcups.git build-libcups
-python native/build_posix.py --pappl-source build-pappl \
+python3 native/build_posix.py --pappl-source build-pappl \
   --cups-source build-libcups --output logs/native-build
 ```
 
@@ -50,13 +93,20 @@ NuGet dependency route.
 
 ## Offline validation
 
+Replace the binary path with `logs/native-download/zink-ipp` for a downloaded
+artifact. Run from the project checkout. If `python3 --version` reports a
+version below 3.11, use your installed newer Python to create the virtual
+environment. The local macOS system Python reported 3.9 during validation.
+
 ```sh
-python -m pip install '.[images]'
-python native/smoke.py logs/native-build/zink-ipp logs/native-smoke
-python native/cancel_smoke.py logs/native-build/zink-ipp logs/native-cancel
+python3 --version
+python3 -m venv .venv
+.venv/bin/python -m pip install '.[images]'
+.venv/bin/python native/smoke.py logs/native-build/zink-ipp logs/native-smoke
+.venv/bin/python native/cancel_smoke.py logs/native-build/zink-ipp logs/native-cancel
 ```
 
-Both commands require new output directories. They start temporary loopback-only
+The two test commands require new output directories. They start temporary loopback-only
 IPP listeners and stop them afterward. No system queue registration or Bluetooth
 permission is required. Capture configurations contain no printer identity.
 

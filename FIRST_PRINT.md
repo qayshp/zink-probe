@@ -1,0 +1,162 @@
+# Install and make your first HP Sprocket Select print
+
+Start here for the **HP Sprocket Select**. The software is still a pilot.
+Choose your platform, check the printer, and preview one photo before sending it.
+
+## Choose your platform
+
+| Platform | Start here | Evidence to date |
+| --- | --- | --- |
+| **Windows** | [Install a capture queue, then activate File → Print](WINDOWS_PRINT_QUEUE.md#installation-and-capture-first-validation) | A photo printed from the Windows dialog using the live Borderless queue. The Preserve edges queue was exercised in capture mode. |
+| **macOS** | [Use the desktop CLI](#use-the-cli-on-macos-or-linux) | The current CLI adapter passed read-only printer checks and simulation. Earlier calibration sheets used separate tools. A native Print-dialog installer is planned. |
+| **Linux** | [Use the desktop CLI](#use-the-cli-on-macos-or-linux) or [set up a capture-only CUPS queue](LINUX_PRINT_QUEUE.md) | The adapter passed read-only checks, with later connection timeouts on the same test host. The CUPS queue saved files locally. A physical print through either Linux path is unverified. |
+| **iPhone** | [Build and sign Select Probe, then share one image from Photos](ios/README.md#print-one-photo-from-photos) | A user reported a physical print with the development-signed External Accessory app. The separate [BLE Pilot](ios/BLEOnlyProbe/README.md#one-sheet-ble-pilot) has passed phone-to-printer readiness checks and simulated prints. A physical BLE print is unverified. |
+
+Windows requires Python, an administrator for queue installation, and a private
+printer identity before live activation. On iPhone, you currently need a Mac
+with Xcode and a development-signed build. There is no App Store install for
+this project. See [Apple's device setup guide](https://developer.apple.com/documentation/xcode/running-your-app-on-simulated-or-physical-devices).
+
+## Get the desktop build
+
+Install [Python 3.11 or newer](https://www.python.org/downloads/). Check the
+version of the interpreter you will use below before creating the virtual
+environment. A Mac's `/usr/bin/python3` may still be Python 3.9. If your
+`python3` is older than 3.11, use the full path or versioned command for the
+newer interpreter, such as `python3.14`. Create a fresh virtual environment
+if an earlier attempt used the older interpreter.
+
+Open a successful run of the
+[Portable core workflow](https://github.com/qayshp/zink-probe/actions/workflows/ci.yml),
+download the wheel artifact for your platform, and extract the outer ZIP.
+GitHub requires sign-in for Actions downloads; these artifacts expire after 14
+days. [GitHub's artifact download instructions](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/download-workflow-artifacts)
+The project has no stable GitHub Release at the time of this review. If the
+build has expired, use the [source installation](UNIFIED_CLI.md#install).
+
+| Platform | Wheel artifact |
+| --- | --- |
+| macOS | `zink-probe-wheel-macos-latest` |
+| Linux | `zink-probe-wheel-ubuntu-latest` |
+| Windows | `zink-probe-wheel-windows-latest` |
+
+The wheel is portable Python code. A native IPP bridge download is a separate
+file for the queue route. It is only required for setting up a queue.
+
+In a terminal in the folder containing the downloaded wheel, use the file's
+actual name if the version differs from the examples.
+
+**macOS**
+
+```sh
+python3 --version
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install "./zink_probe-0.1.0-py3-none-any.whl[images,macos]"
+zink --help
+```
+
+**Linux**
+
+```sh
+python3 --version
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install "./zink_probe-0.1.0-py3-none-any.whl[images,linux]"
+zink --help
+```
+
+Linux may require your distribution's Python venv package. Real printing also
+requires a working BlueZ system service, a powered Bluetooth adapter, and an
+existing pairing. See [Linux requirements](LINUX_ADAPTER.md).
+
+**Windows PowerShell, for the optional CLI**
+
+```powershell
+py -3 --version
+py -3 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install ".\zink_probe-0.1.0-py3-none-any.whl[images]"
+.\.venv\Scripts\zink.exe --help
+```
+
+If the Python launcher `py` is unavailable, use the installed Python 3.11+
+interpreter. In the examples below, use `.\.venv\Scripts\zink.exe` in place
+of `zink` if your PowerShell environment is not activated. The
+[Windows queue installer](WINDOWS_PRINT_QUEUE.md#installation-and-capture-first-validation)
+creates its own separate environment.
+
+## Try the desktop workflow without paper
+
+Use a photo you can safely keep on this computer. Replace `my-photo.jpg` with
+its path. Use a new output name on subsequent runs.
+
+```sh
+zink prepare "my-photo.jpg" preview --mode preserve-edges
+zink plan preview simulated-job --simulated
+zink submit simulated-job --journal simulated.sqlite
+```
+
+Open `preview/preview.html` in your browser to see the approximate safe area.
+The **Preserve edges** layout leaves extra room around the photo for the printer's
+trim. It may leave white margins. A successful simulation reports
+`payload_bytes_match: true` and `print_start_count: 1`. The simulated job never
+opens Bluetooth.
+
+## Get the printer identity for desktop printing
+
+Pair the awake printer using the target desktop's Bluetooth settings. The
+address required for printing is the printer's **Classic Bluetooth MAC**
+(six colon-separated pairs), and the second value is its **32-hex-character
+protocol device ID**. These are separate from the operating system's BLE
+identifier. Keep both values private.
+
+On a Mac with the macOS extra installed, run `zink-probe probe`. It reads identity
+over BLE and then checks RFCOMM. Use `rfcomm.identity.bluetooth_mac` and
+`rfcomm.identity.device_id` from a successful result for the exact printer you're
+setting up. If more than one Select is nearby, use `zink-probe discover` and
+`zink-probe probe --ble-id UUID` to select the intended advertisement. The UUID
+is only used for that selection. If asked, grant Bluetooth access to the
+terminal or Python in **System Settings → Privacy & Security → Bluetooth**.
+If the probe cannot connect, wake the printer
+and close another app's active printer session before retrying the read.
+
+The included hardware discovery tool currently runs on macOS. On Windows
+or Linux you can reuse a trusted private identity record for the same Select
+and verify it locally. If you have neither that record nor a Mac to read it,
+stop at simulation or capture. The live workflow requires both values.
+
+## Use the CLI on macOS or Linux
+
+With the Select paired and awake, replace `PRINTER_MAC` and `DEVICE_ID` in
+the following commands. The same CLI route also works on Windows with an
+existing pairing and a known identity.
+
+```sh
+zink status --address PRINTER_MAC --device-id DEVICE_ID
+zink plan preview photo-job --device-id DEVICE_ID --copies 1
+zink show photo-job
+```
+
+Check for `identity_matched: true`, `print_status: idle`, `queue_status: empty`,
+no system flags, and at least 30% battery. Submission checks readiness again
+before it starts the job.
+Planning creates a **new, real job** from the prepared photo. A simulated plan
+can never be turned into a real job. The next command sends one print to the
+printer:
+
+```sh
+zink submit photo-job --address PRINTER_MAC --journal select-jobs.sqlite
+```
+
+Use the same journal for subsequent prints on this host. A completed status
+is the software's evidence. Check whether exactly one sheet emerged. If the
+outcome is uncertain, keep the original job and journal, then check the
+result without sending the photo again:
+
+```sh
+zink show photo-job --journal select-jobs.sqlite
+zink reconcile photo-job --address PRINTER_MAC --journal select-jobs.sqlite
+```
+
+For connection options, output, and error recovery, see the
+[desktop CLI reference](UNIFIED_CLI.md).

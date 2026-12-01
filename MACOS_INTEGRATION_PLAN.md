@@ -4,6 +4,11 @@ Prepared 2026-11-18. This is a proposal based on the current code and read-only
 host inspection. No macOS queue, login item, launch agent, Bluetooth permission,
 or printer setting was changed while preparing it. No print was submitted.
 
+For setup today, use the [unified CLI](UNIFIED_CLI.md#real-job-workflow) for
+direct Bluetooth submission or the [native bridge checks](POSIX_PRINT_QUEUE.md#offline-validation)
+for local captures. The Apple Silicon and Intel build archives are development
+helpers. This proposal describes the future Mac Print-dialog installation.
+
 ## Recommended outcome
 
 Make the Select available in an ordinary Mac application's Print dialog, with
@@ -26,14 +31,16 @@ iOS BLE investigation need not block macOS integration or replace that backend.
 |---|---|---|
 | Portable image preparation and job engine | Cross-platform tests, previews, durable claims, conservative interruption handling | Installed Mac print-system behavior |
 | macOS IOBluetooth adapter | Read-only physical sessions and simulated jobs through the adapter | Packaged app permission identity and physical job acceptance through the full queue |
-| Native PAPPL frontend | macOS build, four direct-IPP captures and bounded worker cancellation | Actual Mac application → system queue → frontend rendering and status |
+| Native PAPPL frontend | macOS 26 Apple Silicon and Intel CI builds, four direct-IPP captures and bounded worker cancellation on each | Actual Mac application → system queue → frontend rendering and status |
 | Borderless / Preserve edges | Capture fixtures and shared preparation API | macOS print-dialog presentation and user defaults |
 | Local service/queue installer | Linux user-service and Windows scheduled-task precedents | A macOS installer, upgrade/removal and login lifecycle |
 
 The [POSIX foundation](POSIX_PRINT_QUEUE.md) deliberately builds private PAPPL
 and libcups versions without replacing macOS's system CUPS. Its current executable
 still depends on host package-manager libraries; it is not a redistributable app.
-Read-only inspection on this development Mac found macOS 27.2.1, an Xcode tools
+The [current macOS artifacts](https://github.com/qayshp/zink-probe/actions/runs/46135634286)
+still use libraries from a standard Homebrew installation. Read-only inspection on
+this development Mac found macOS 27.2.1, an Xcode tools
 directory, and the system `lpadmin`/`lpstat` tools. The printer listing contained
 an existing Xerox queue and no Select queue. That observation is local and dated;
 it does not establish support on older macOS versions or Intel Macs.
@@ -170,9 +177,10 @@ Resolve these through implementation evidence, rather than making them promises:
   and whether the two queue profiles present clearly in common applications.
 - The packaged Python/helper's effective Bluetooth permission identity and
   behavior after an app update.
-- Deployment target and architecture coverage. Start on this Apple Silicon Mac;
-  produce and verify separate Intel support or a complete universal dependency
-  build before claiming it. The current host-only native build does neither.
+- Deployment target and architecture coverage. Start the application-level
+  pilot on this Apple Silicon Mac. The CI bridge builds cover both Apple
+  Silicon and Intel. A packaged helper and end-to-end queue setup still need
+  their own architecture and minimum-version validation.
 - Accurate system-queue failure/cancellation status and the no-replay boundary
   across a bridge crash, OS logout and later login.
 - Local-account access policy before expanding beyond the single-user pilot.

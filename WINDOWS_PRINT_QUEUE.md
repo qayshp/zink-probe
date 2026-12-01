@@ -12,15 +12,161 @@ close preview match with slightly more edge cropping. The engine observed
 printing, complete upload acknowledgement, a one-page counter increment and
 return to idle. See the [acceptance report](examples/windows-print-queue/FIRST_PRINT.md).
 
-## Using the queue
+## Installation and capture-first validation
 
-Choose **HP Sprocket Select** in an application's Print dialog. Select the
-**58 × 87 mm** paper size (some dialogs display the custom media name), color,
-one page, and one copy. Set portrait/landscape and fit/fill in the application's
-preview. The Windows renderer supplies the complete page; the bridge preserves
-that layout and resamples it to 768 × 1152 before JPEG encoding. Mechanical edge
-loss remains possible, just as in the original app. This integration does not
-apply an automatic crop/thermal/color correction. An optional
+Start with **Windows 11** and **64-bit desktop Python 3.11 or newer**. The
+physical Windows spooler checks used an ARM64 Surface with native ARM64 Python
+and the x64 bridge running through Windows emulation. Your PowerShell session
+also needs `Add-Printer` with the `IppURL` parameter and administrator access
+under the Windows account that will print. The installer expects an ASCII
+installation path without quotes. [Microsoft IPP command reference](https://learn.microsoft.com/en-us/powershell/module/printmanagement/add-printer?view=windowsserver2025-ps#-ippurl)
+
+### 1. Download the three pieces
+
+Choose successful runs for the **same commit** so the bridge, worker, and
+installer come from the same build. Sign in to GitHub to download the
+artifacts. If they have expired, a project collaborator can build a matching
+set. You can [try the desktop simulator](FIRST_PRINT.md#try-the-desktop-workflow-without-paper)
+from a source install while waiting for the native download.
+[GitHub artifact download guide](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/download-workflow-artifacts)
+
+| What to get | Where it comes from | What you use locally |
+| --- | --- | --- |
+| `zink-ipp-windows-x64` | [Native IPP queue workflow](https://github.com/qayshp/zink-probe/actions/workflows/native-queue.yml) | Extract the GitHub download, then extract the inner `zink-ipp-windows-x64.zip`. Use the folder that directly contains `zink-ipp.exe`, its DLLs and `SHA256.json`. Keep the license files with them. |
+| `zink-probe-wheel-windows-latest` | [Portable core workflow](https://github.com/qayshp/zink-probe/actions/workflows/ci.yml) | Extract the GitHub download and keep the `.whl` file intact. |
+| Matching source | The commit shown in both workflow runs | Download its source ZIP or check out that commit. The ZIP URL is `https://github.com/qayshp/zink-probe/archive/<commit>.zip`. The `native` folder contains the PowerShell installer. |
+
+### 2. Create the capture queue
+
+Open PowerShell **as administrator under the account that will print**, go to
+the extracted source folder, and replace the sample paths below. Installation
+fetches the wheel's image dependency from the configured Python package index.
+The printer can stay off during capture setup.
+
+```powershell
+$setup = @{
+    NativeDirectory = 'C:\path\to\extracted-runtime'
+    Wheel = 'C:\path\to\zink_probe-0.1.0-py3-none-any.whl'
+    Python = 'C:\path\to\python.exe'
+}
+& ($setup.Python) -c "import sys, struct; print(sys.version.split()[0], struct.calcsize('P') * 8)"
+(Get-Command Add-Printer).Parameters.ContainsKey('IppURL')
+.\native\Install-SelectQueue.ps1 @setup -PlanOnly
+```
+
+Look for Python 3.11 or newer with `64`, and `True` from the parameter check.
+The plan should name **HP Sprocket Select (capture)** and show the default
+port `8631`. `-PlanOnly` shows the proposed layout without checking the files
+or installing anything.
+Once the paths and plan are right, use the same PowerShell session and run:
+
+```powershell
+.\native\Install-SelectQueue.ps1 @setup
+Get-Printer -Name 'HP Sprocket Select (capture)' |
+    Select-Object Name, DriverName, PortName
+```
+
+The queue should use **Microsoft IPP Class Driver**. The installer creates a
+private runtime under `%LOCALAPPDATA%\ZinkProbe` and a scheduled task that runs
+as the current user at logon. The local bridge listens on `127.0.0.1:8631` by
+default.
+
+If PowerShell reports that the downloaded script is unsigned, check the
+effective policy with `Get-ExecutionPolicy`. For `RemoteSigned`, Microsoft
+documents reviewing the script and its source before using the file's
+**Properties → Unblock** control. Follow your organization's signing policy
+on managed computers. [Microsoft PowerShell signing guide](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_signing#run-unsigned-scripts-using-the-remotesigned-policy)
+
+### 3. Preview a single captured page
+
+In a photo application, send **one page, one copy** of a test image to **HP
+Sprocket Select (capture)**. Use color and **58 × 87 mm** paper in the app's
+preview. Find the newest job under `%LOCALAPPDATA%\ZinkProbe\capture\jobs`.
+Open `preview.png` and check that `result.json` says `captured` and
+`"bluetooth_opened": false`. This stays on the computer and uses no paper.
+
+For additional synthetic tests, `Validate-CaptureQueue.ps1` also checks
+landscape and rejection of a two-page job. That last case can leave a failed
+capture spooler entry and diagnostic raster in
+`capture\incoming`. Use the single-page test above for normal setup. If you ran
+the rejection test, resolve its capture-only queue entry and archive the
+confirmed failed capture raster before progressing to Live. The installer
+also refuses to activate over incomplete capture worker records.
+[Capture validation script](native/Validate-CaptureQueue.ps1)
+
+### 4. Pair and verify the printer before enabling Live
+
+1. Wake the Select and pair it under **Settings → Bluetooth & devices → Add
+   device → Bluetooth**. Close any other app connected to this printer before
+   running the check. [Microsoft Bluetooth pairing guide](https://support.microsoft.com/en-us/windows/hardware/bluetooth/pair-a-bluetooth-device-in-windows)
+2. Obtain its trusted Classic Bluetooth address and 32-hex-digit protocol
+   device ID. Use an existing private configuration for this exact printer, or
+   run the [macOS read-only probe](README.md#discover-and-probe) on the same
+   Select. From a successful probe copy `rfcomm.identity.bluetooth_mac` and
+   `rfcomm.identity.device_id`. Windows pairing and the Windows check do not
+   provision the protocol ID. Keep the capture queue if you have only Windows
+   and have not yet obtained those values.
+3. Save the two values in a private `device.json` outside the source tree.
+   Here is the file format. Replace both example values with your actual ones.
+
+   ```json
+   {
+     "address": "AA:BB:CC:DD:EE:FF",
+     "device_id": "00000000000000000000000000000000"
+   }
+   ```
+
+4. Use the capture installation's Python environment for one read-only
+   connection on Windows. In the elevated session from step 2:
+
+   ```powershell
+   $root = Join-Path $env:LOCALAPPDATA 'ZinkProbe'
+   $deviceConfig = Join-Path $root 'device.json'  # Or the path where you saved it
+   $device = Get-Content -LiteralPath $deviceConfig -Raw | ConvertFrom-Json
+   $checkLog = Join-Path $root "check-before-live-$([guid]::NewGuid()).jsonl"
+   & (Join-Path $root 'venv\Scripts\python.exe') -m zink_probe.jobs.windows_probe `
+       --address $device.address --device-id $device.device_id --sessions 1 --log $checkLog
+   ```
+
+   Look for `"ok": true`, `"identity_matched": true`, and a status reporting
+   `"print_status": "idle"`, `"queue_status": "empty"`, zero system flags, and
+   at least 30% battery. The live job checks readiness again just before
+   submission. [Windows connection troubleshooting](WINDOWS_ADAPTER.md#troubleshooting)
+
+5. Finish any pending capture and confirm the capture queue is empty. Rerun the
+   installer with the same `$setup` and private configuration:
+
+   ```powershell
+   Get-PrintJob -PrinterName 'HP Sprocket Select (capture)'
+   ```
+
+   When that command returns an empty list, run:
+
+   ```powershell
+   .\native\Install-SelectQueue.ps1 @setup -Mode Live -DeviceConfig $deviceConfig
+   Get-Printer -Name 'HP Sprocket Select' | Select-Object Name, DriverName
+   ```
+
+Live activation stops the capture task, creates a fresh `live` data directory,
+and renames the empty capture queue to **HP Sprocket Select**. Your capture
+files remain available in the capture directory. The installer submits no job.
+
+## First physical print
+
+1. Load the Select with its photo paper, wake it, and stay signed in on
+   Windows under the account that paired it.
+2. In your app's **Print** dialog, choose **HP Sprocket Select**. Select
+   **58 × 87 mm** (some dialogs display a custom media name), color, one page,
+   and one copy. Choose the orientation and fit/fill in the app's preview.
+3. Send the job once and wait for the sheet. The recorded first print took
+   just under two minutes from the engine's claim to protocol completion.
+   If no sheet emerges or Windows reports an error, inspect the private job
+   receipt and bridge log before submitting again. See [the first-print timings](examples/windows-print-queue/FIRST_PRINT.md#recorded-transaction)
+   and [private records and recovery](#private-records-and-recovery).
+
+The Windows renderer supplies the complete page. The bridge preserves that
+layout and resamples it to 768 × 1152 before JPEG encoding. The printer can lose
+some content near the edge even if the preview looks complete. An optional
 [Preserve edges queue](PRESERVE_EDGES.md#windows-file--print-option) now insets the
 whole rendered page on white, while the original queue keeps borderless fill.
 That second queue is now installed on Surface **in capture mode only** as
@@ -75,59 +221,7 @@ does not require a firewall exception, and does not change the default printer.
   possible transfer. Claims protect this installation's journal, not independent
   computers or unrelated CLI journals.
 
-## Installation and capture-first validation
-
-Prerequisites: Windows 10/11 with Microsoft's IPP Class Driver, Python 3.11+,
-the Select paired in Windows Settings, and the trusted Classic address/protocol
-device ID obtained by the existing read-only tools. The current packaged native
-frontend supports ASCII installation paths. A distributable signed installer,
-native ARM64 C build and Windows Protected Print Mode certification are future
-work; no such certification is claimed.
-
-Build the wheel with `python -m build --wheel`. Download the native artifact from
-the repository's [Native IPP queue workflow](https://github.com/qayshp/zink-probe/actions/workflows/native-queue.yml),
-extract it to a local directory, and keep its dependency licenses. In an elevated
-PowerShell session **as the user who paired the printer**:
-
-```powershell
-.\native\Install-SelectQueue.ps1 `
-  -NativeDirectory C:\path\to\zink-ipp-windows-x64 `
-  -Wheel C:\path\to\zink_probe-0.1.0-py3-none-any.whl `
-  -Python C:\path\to\python.exe
-```
-
-This defaults to **Capture** and registers **HP Sprocket Select (capture)**. The
-private `%LOCALAPPDATA%\ZinkProbe` directory grants access to the current user,
-SYSTEM and administrators. The installer does not submit a job. For an explicitly
-guarded, paper-free end-to-end Windows spooler check:
-
-```powershell
-.\native\Validate-CaptureQueue.ps1
-```
-
-It verifies that the running process uses a capture configuration with **no
-printer credentials**, then renders portrait and landscape pages and deliberately
-rejects a two-page document. Inspect `capture\jobs\*\preview.png`, `result.json`
-and `capture\bridge.log`. The rejected Windows job and raw diagnostic raster are
-retained for inspection; remove that **capture-only** queue item and archive its
-raw raster before activating. The installer refuses activation with unresolved
-capture work.
-
-To intentionally enable subsequent application printing, rerun the installer
-with `-Mode Live -DeviceConfig C:\private\device.json` and the same other
-arguments. `device.json` contains `address` and the 32-hex `device_id`; never
-commit it. Activation creates a fresh `live` data/spool directory, stops the
-capture task, and renames the checked-empty Windows capture queue to
-**HP Sprocket Select**, retaining its native IPP port. Direct Live installation
-registers a new queue. Old captures are not replayed. A timestamp gate rejects
-rasters created before activation, and a per-job exclusive directory claim
-prevents reusing a captured or interrupted worker job.
-
-Installation/activation alone does not print. A later **Print** action to the live
-queue does consume paper. Never use Windows' “Print test page” during a paper-free
-installation check.
-
-### Optional Preserve edges queue
+## Optional Preserve edges queue
 
 Add `-PreparationMode PreserveEdges` to the installer arguments to create a
 separate **HP Sprocket Select (Preserve edges) (capture)** queue. It uses port 8632
@@ -162,6 +256,20 @@ initial implementation has no automatic retention cleanup. Do not erase journals
 or failed claims to force retries. Use the existing read-only protocol tools to
 check the device and investigate uncertain work first. An aborted job with no
 final receipt may mean a stopped worker, not that the printer received nothing.
+
+If the queue is unavailable, check the local task and listener first. The
+commands below use the default borderless profile and port. For Preserve edges,
+use `ZinkProbe-Select-PreserveEdges` and `8632`.
+
+```powershell
+Get-ScheduledTask -TaskName 'ZinkProbe-Select' | Select-Object TaskName, State
+Get-NetTCPConnection -LocalAddress '127.0.0.1' -LocalPort 8631 -State Listen
+```
+
+If installation stopped partway, preserve the existing folders and inspect
+the current task, queue and mode-specific `bridge.log` before proceeding. A
+queue that appears in Windows can still have a stopped bridge or an unavailable
+Bluetooth printer.
 
 The scheduled task is **ZinkProbe-Select**. To remove the integration while idle,
 remove the named Windows printer, stop/unregister that task, and retain the private

@@ -1,5 +1,12 @@
 # zink-probe
 
+**New here? Start with [Install and make your first print](FIRST_PRINT.md).**
+The guide covers Windows File → Print, the macOS and Linux command line, and
+the development-signed iPhone Share workflow. It explains which paths have
+produced a sheet and which have been tested through capture or simulation.
+
+## Project status
+
 **HP Sprocket Select image preparation, diagnostics and a portable single-job engine.** macOS BLE
 and RFCOMM diagnostics are physically validated; the portable engine runs against
 a simulated printer with macOS/Linux/Windows CI. Ordinary `discover` and `probe`
@@ -39,25 +46,13 @@ and a shared PAPPL queue frontend. Xiaomi and Canon use different protocols. The
 are references, not dependencies. The parent `zink` directory holds those independent
 repositories; this repository owns only `zink-probe`.
 
-## Install
-
-Use Python 3.11 or newer on macOS. Development was checked with Homebrew Python
-3.14, Bleak 3.0.2, and PyObjC 12.2.2.
-
-```sh
-python3 -m venv .venv
-.venv/bin/python -m pip install -e '.[macos,dev]'
-.venv/bin/zink-probe --help
-```
-
-The Python used for `venv` must be 3.11+. The older Apple-provided Python 3.9 is
-insufficient. For the initial development machine, `/opt/homebrew/bin/python3.14`
-was used explicitly.
-
 ## GitHub Actions builds
 
 Open a successful workflow run and scroll to **Artifacts**. Build downloads
-are kept for 14 days. Use **Run workflow** to request a fresh build.
+are kept for 14 days. Repository collaborators with write access can select
+**Run workflow** for a fresh build. Other users can
+[install the CLI from source](UNIFIED_CLI.md#install) when a download expires.
+[GitHub's workflow instructions](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow)
 
 | Platform | Portable CLI artifact | Native queue artifact |
 | --- | --- | --- |
@@ -307,7 +302,8 @@ Results and failures are also logged and flushed immediately.
 
 Logs can contain device names, serial numbers, Bluetooth addresses, and nearby HP
 advertisement data. They are created with mode `0600` and ignored by Git. Review
-them before sharing. No cloud service is used by the CLI.
+them before sharing. Printer operations are local. Explicit update commands
+contact GitHub for release metadata and assets.
 
 ## Read-only boundary
 
