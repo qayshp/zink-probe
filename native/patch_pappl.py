@@ -8,7 +8,7 @@ No reference checkout is changed: this runs only on CI's build source copy.
 from pathlib import Path
 
 
-def patch(root):
+def patch(root, *, synchronous_raster_errors=False):
     path = Path(root) / "pappl/printer-ipp.c"
     source = path.read_text()
     replacements = {
@@ -20,4 +20,42 @@ def patch(root):
         if source.count(before) != 1:
             raise ValueError(f"Pinned PAPPL patch precondition changed: {before}")
         source = source.replace(before, after)
+    path.write_text(source)
+
+    if not synchronous_raster_errors:
+        return
+    path = Path(root) / "pappl/job-ipp.c"
+    source = path.read_text()
+    before = """    _papplJobProcessRaster(job, client);
+
+    goto complete_job;"""
+    after = """    _papplJobProcessRaster(job, client);
+
+    // Raster processing above is synchronous. Return permanent input rejection
+    // in the submission response as well as the job record, so CUPS does not
+    // mistake a successful HTTP/IPP exchange for a successful job.
+    if (papplJobGetState(job) == IPP_JSTATE_ABORTED &&
+        (papplJobGetReasons(job) & PAPPL_JREASON_DOCUMENT_UNPRINTABLE_ERROR))
+      response_status = IPP_STATUS_ERROR_ATTRIBUTES_OR_VALUES;
+
+    goto complete_job;"""
+    pairs = [
+        (
+            "  // If we have a PWG or Apple raster file",
+            "  ipp_status_t response_status = IPP_STATUS_OK;\n\n\n  // If we have a PWG or Apple raster file",
+        ),
+        (before, after),
+        (
+            "  // Return the job info...\n  papplClientRespondIPP(client, IPP_STATUS_OK, NULL);",
+            "  // Return the job info...\n"
+            "  if (response_status == IPP_STATUS_OK)\n"
+            "    papplClientRespondIPP(client, IPP_STATUS_OK, NULL);\n"
+            "  else\n"
+            '    papplClientRespondIPP(client, response_status, "%s", "Unsupported raster: use one supported page and one copy.");',
+        ),
+    ]
+    for old, new in pairs:
+        if source.count(old) != 1:
+            raise ValueError(f"Pinned PAPPL raster patch precondition changed: {old}")
+        source = source.replace(old, new)
     path.write_text(source)

@@ -5,8 +5,10 @@ import json
 import os
 import subprocess
 import time
+import uuid
 from pathlib import Path
 
+from install_linux_capture import capture_uri
 from PIL import Image, ImageDraw, ImageFont
 from smoke import attribute, exchange
 
@@ -21,7 +23,7 @@ def require(condition, message):
         raise ValueError(message)
 
 
-def validate(root, queue, service, port, output):
+def validate(root, queue, service, port, output, *, bridge_pid=None):
     root = root.resolve()
     config = json.loads((root / "config.json").read_text())
     require(
@@ -31,12 +33,12 @@ def validate(root, queue, service, port, output):
         "Requires capture mode without a printer address or identity",
     )
     require(Path(config["data_dir"]).resolve() == root, "Capture data path mismatch")
-    uri = f"ipp://127.0.0.1:{port}/ipp/print"
+    uri = capture_uri(port)
     require(
         command("lpstat", "-v", queue).strip() == f"device for {queue}: {uri}",
         "CUPS queue does not target the expected local capture service",
     )
-    pid = int(
+    pid = bridge_pid or int(
         command("systemctl", "--user", "show", service, "--property=MainPID", "--value")
     )
     argv = (Path("/proc") / str(pid) / "cmdline").read_bytes().split(b"\0")
@@ -61,9 +63,11 @@ def validate(root, queue, service, port, output):
     job_query = attribute(0x44, "which-jobs", "all") + attribute(
         0x44, "requested-attributes", "job-state"
     )
+    job_query += b"\x44\x00\x00\x00\x06job-id"
     status, values = exchange(port, 10, attrs=job_query)
     assert status < 0x100
     initial_states = [int.from_bytes(x, "big") for x in values.get("job-state", [])]
+    initial_ids = set(values.get("job-id", []))
     require(all(state >= 7 for state in initial_states), "Capture service must be idle")
     output.mkdir(parents=True)
     font = ImageFont.load_default(size=32)
@@ -77,6 +81,7 @@ def validate(root, queue, service, port, output):
             draw.rectangle((36 + i * 180, 110, 190 + i * 180, 310), fill=color)
         images.append(image)
     submitted = []
+    correlated = []
     for name, image, landscape in (
         ("portrait", images[0], False),
         ("landscape", images[1], True),
@@ -90,6 +95,7 @@ def validate(root, queue, service, port, output):
             save_all=name == "two-page",
             append_images=[images[0]] if name == "two-page" else [],
         )
+        title = f"Zink capture {name} {uuid.uuid4().hex[:12]}"
         request = command(
             "lp",
             "-d",
@@ -97,7 +103,7 @@ def validate(root, queue, service, port, output):
             "-n",
             "1",
             "-t",
-            f"Zink capture {name}",
+            title,
             "-o",
             "media=58x87mm.Borderless",
             "-o",
@@ -121,6 +127,25 @@ def validate(root, queue, service, port, output):
             time.sleep(0.25)
         else:
             raise TimeoutError(f"Native capture did not finish {name}")
+        new_ids = set(values.get("job-id", [])) - initial_ids
+        require(len(new_ids) == 1, "Expected exactly one new native job")
+        native_job_id = int.from_bytes(new_ids.pop(), "big")
+        status, native = exchange(
+            port, 9, attrs=attribute(0x21, "job-id", native_job_id)
+        )
+        require(
+            status < 0x100 and native["job-name"][0].decode().endswith(title),
+            "Native job does not match this submission",
+        )
+        correlated.append(
+            {
+                "cups_request": request.strip(),
+                "native_job_id": native_job_id,
+                "native_job_state": int.from_bytes(native["job-state"][0], "big"),
+                "name": name,
+            }
+        )
+        initial_ids.add(native_job_id.to_bytes(4, "big"))
         receipts = [
             json.loads(p.read_text())
             for p in (root / "jobs").glob("*/result.json")
@@ -155,10 +180,13 @@ def validate(root, queue, service, port, output):
         else:
             raise TimeoutError("CUPS job did not reach a terminal state")
         cups_states.append(state)
+    for row, state in zip(correlated, cups_states, strict=True):
+        row["cups_job_state"] = state
     report = {
         "queue": queue,
         "mode": "capture",
         "cups_submissions": submitted,
+        "correlated_jobs": correlated,
         "native_job_states": sorted(states),
         "cups_job_states_in_submission_order": cups_states,
         "rejection_visible_as_cups_failure": cups_states[-1] in (7, 8),
@@ -171,6 +199,11 @@ def validate(root, queue, service, port, output):
     }
     (output / "validation.json").write_text(json.dumps(report, indent=2) + "\n")
     print(json.dumps(report, indent=2))
+    require(cups_states[:2] == [9, 9], "A one-page control did not complete in CUPS")
+    require(
+        report["rejection_visible_as_cups_failure"],
+        "CUPS reported false success; capture queue validation failed",
+    )
 
 
 if __name__ == "__main__":

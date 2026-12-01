@@ -49,7 +49,7 @@ def build(pappl, cups, output):
     cups_source = output / "cups-src"
     snapshot(pappl, PAPPL_REV, source)
     snapshot(cups, CUPS_REV, cups_source)
-    patch(source)
+    patch(source, synchronous_raster_errors=True)
     env = os.environ.copy()
     if platform.system() == "Darwin":
         # Upstream defaults to a universal binary, but Homebrew dependencies are

@@ -5,9 +5,9 @@ host inspection. No macOS queue, login item, launch agent, Bluetooth permission,
 or printer setting was changed while preparing it. No print was submitted.
 
 For setup today, use the [unified CLI](UNIFIED_CLI.md#real-job-workflow) for
-direct Bluetooth submission or the [native bridge checks](POSIX_PRINT_QUEUE.md#offline-validation)
-for local captures. The Apple Silicon and Intel build archives are development
-helpers. This proposal describes the future Mac Print-dialog installation.
+direct Bluetooth submission or the [capture queue installer](MACOS_PRINT_QUEUE.md)
+for testing the Mac Print-dialog path. This proposal tracks the remaining
+macOS integration and distribution work.
 
 ## Recommended outcome
 

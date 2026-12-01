@@ -7,11 +7,11 @@
 | Prepare a preview or try a simulated print | [Unified CLI](UNIFIED_CLI.md) |
 | Send one photo directly to the Select over Bluetooth | [Unified CLI real job workflow](UNIFIED_CLI.md#real-job-workflow). Both adapters have live read-only evidence. Physical printing through the unified CLI on macOS or Linux remains unverified. |
 | Exercise the Linux print system and save a preview on disk | [Linux CUPS capture queue](LINUX_PRINT_QUEUE.md) |
-| Exercise the macOS native bridge | Use the download or source build below and run the offline validation. The Mac Print-dialog queue is still a [proposed integration](MACOS_INTEGRATION_PLAN.md). |
+| Exercise the macOS print system and save a preview on disk | [macOS Print-dialog capture queue](MACOS_PRINT_QUEUE.md) |
 
 The PAPPL bridge builds on both operating systems and the tests use local IPP
 captures. The native binary alone does not register a queue or install a
-service. The existing Linux CUPS installer configures capture only.
+service. Both POSIX installers configure capture only.
 
 ## Use a CI build
 
@@ -25,6 +25,7 @@ capture service. Check your machine with `uname -m`.
 | --- | --- | --- |
 | macOS 26 | Apple Silicon (`arm64`) | `zink-ipp-macos-arm64.tar.gz` |
 | macOS 26 | Intel (`x86_64`) | `zink-ipp-macos-x64.tar.gz` |
+| Debian 12 | `aarch64` | `zink-ipp-debian12-arm64.tar.gz` |
 | Ubuntu 24.04 | `aarch64` | `zink-ipp-linux-arm64.tar.gz` |
 | Ubuntu 24.04 | `x86_64` | `zink-ipp-linux-x64.tar.gz` |
 
@@ -32,9 +33,9 @@ On macOS, the executables use Homebrew's standard architecture-specific
 paths for `jpeg-turbo`, `libpng`, and `openssl@3`. On Linux, check the extracted
 binary with `ldd` if it reports missing shared libraries. Both Ubuntu builds
 in the [verified four-architecture run](https://github.com/qayshp/zink-probe/actions/runs/46135634286)
-require a `GLIBC_2.38` symbol, whereas Debian 12 uses glibc 2.36. For Debian 12
-or when these system-library assumptions do not match your host, build on
-the target system using the next section. [Debian 12 glibc package](https://packages.debian.org/bookworm/libc6)
+require a `GLIBC_2.38` symbol. Use the Debian archive on Debian 12 ARM64,
+which uses glibc 2.36. For another host where the system libraries do not match
+an archive, build on the target system using the next section. [Debian 12 glibc package](https://packages.debian.org/bookworm/libc6)
 
 From the project checkout, replace the archive path and confirm the helper
 starts. This version check opens no listener.

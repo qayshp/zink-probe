@@ -37,8 +37,8 @@ Run from the project checkout as the user who will run the capture service.
 You need Python 3.11+ with `venv`, an active systemd user session and a running
 CUPS spooler. On Debian and Ubuntu, the spooler path uses the `cups`,
 `cups-client` and `cups-filters` packages. The [POSIX build guide](POSIX_PRINT_QUEUE.md)
-covers the native bridge, runtime dependencies and source build. Use a source
-build on Debian 12 because the Ubuntu download needs a newer glibc. The
+covers the native bridge, runtime dependencies and source build. Use the
+Debian 12 ARM64 archive on that host. The Ubuntu download needs a newer glibc. The
 bridge uses its own PAPPL/libcups libraries alongside the system CUPS spooler.
 
 ### Prepare the service

@@ -112,10 +112,12 @@ static bool start_job(pappl_job_t *job, pappl_pr_options_t *options, pappl_devic
   size_t i;
   (void)device;
   if (papplJobGetCopies(job) != 1 || options->copies != 1 || options->num_pages > 1 ||
-      papplJobGetNumberOfDocuments(job) > 1 || !uuid || strncmp(uuid, "urn:uuid:", 9) || strlen(uuid + 9) != 36) {
+      papplJobGetNumberOfDocuments(job) > 1) {
+    papplJobSetReasons(job, PAPPL_JREASON_DOCUMENT_UNPRINTABLE_ERROR, PAPPL_JREASON_NONE);
     papplJobSetMessage(job, "Select currently accepts one page and one copy per job.");
     return false;
   }
+  if (!uuid || strncmp(uuid, "urn:uuid:", 9) || strlen(uuid + 9) != 36) return false;
   uuid += 9;
   for (i = 0; i < 36; i++)
     if (!strchr("0123456789abcdefABCDEF-", uuid[i])) return false;
@@ -141,6 +143,7 @@ static bool start_page(pappl_job_t *job, pappl_pr_options_t *options, pappl_devi
       h->NumCopies > 1 || h->cupsBitsPerColor != 8 || h->cupsBitsPerPixel != 24 || h->cupsColorSpace != CUPS_CSPACE_SRGB ||
       h->cupsBytesPerLine != h->cupsWidth * 3 || h->cupsColorOrder != CUPS_ORDER_CHUNKED) {
     data->failed = true;
+    papplJobSetReasons(job, PAPPL_JREASON_DOCUMENT_UNPRINTABLE_ERROR, PAPPL_JREASON_NONE);
     papplJobSetMessage(job, "Expected one bounded 8-bit sRGB raster page; nothing was sent.");
     return false;
   }

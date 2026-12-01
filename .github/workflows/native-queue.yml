@@ -82,6 +82,80 @@ jobs:
           compression-level: 0
           if-no-files-found: error
           retention-days: 14
+  debian:
+    name: Debian 12 ARM64 native capture
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: michaelrsweet/pappl
+          ref: 02050bdbd4b3e610180c0433f47b7bf2c4569e44
+          path: build-pappl
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: OpenPrinting/libcups
+          ref: f7888eacb576dc13d954c11d0af57af71af3d4a9
+          path: build-libcups
+      - name: Build, extract, and exercise the bridge inside Debian 12
+        run: |
+          docker run --rm -e GITHUB_ACTIONS=true -v "$PWD:/work" -w /work debian:12-slim sh -euxc '
+            export DEBIAN_FRONTEND=noninteractive
+            apt-get update
+            apt-get install -y --no-install-recommends build-essential ca-certificates git \
+              pkg-config libavahi-client-dev libjpeg-dev libpng-dev libssl-dev zlib1g-dev \
+              python3-venv cups cups-client cups-filters
+            git config --global --add safe.directory /work/build-pappl
+            git config --global --add safe.directory /work/build-libcups
+            mkdir -p logs native-dist
+            python3 -m venv /tmp/zink-venv
+            /tmp/zink-venv/bin/python -m pip install ".[images]"
+            /tmp/zink-venv/bin/python native/build_posix.py --pappl-source build-pappl \
+              --cups-source build-libcups --output logs/debian-build
+            tar -czf native-dist/zink-ipp-debian12-arm64.tar.gz \
+              -C logs/debian-build zink-ipp build-info.json licenses
+            mkdir logs/debian-runtime
+            tar -xzf native-dist/zink-ipp-debian12-arm64.tar.gz -C logs/debian-runtime
+            test "$(dpkg --print-architecture)" = arm64
+            getconf GNU_LIBC_VERSION
+            logs/debian-runtime/zink-ipp --version
+            /tmp/zink-venv/bin/python native/smoke.py logs/debian-runtime/zink-ipp logs/debian-smoke
+            /tmp/zink-venv/bin/python native/cancel_smoke.py logs/debian-runtime/zink-ipp logs/debian-cancel
+            cupsd -f >logs/debian-cups-console.log 2>&1 &
+            spooler=$!
+            trap "kill $spooler; cp /var/log/cups/error_log logs/debian-cups-error.log 2>/dev/null || :" EXIT
+            export CUPS_SERVER=127.0.0.1:631
+            for i in 1 2 3 4 5 6 7 8 9 10; do
+              lpstat -r && break
+              sleep 1
+            done
+            cupsctl --debug-logging
+            /tmp/zink-venv/bin/python native/cups_capture_smoke.py \
+              logs/debian-runtime/zink-ipp logs/debian-cups
+          '
+      - name: Upload Debian 12 capture evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: native-capture-debian12-arm64
+          path: |
+            logs/debian-build/build.log
+            logs/debian-build/build-info.json
+            logs/debian-smoke/
+            logs/debian-cancel/
+            logs/debian-cups*.log
+            logs/debian-cups/validation/validation.json
+            logs/debian-cups/capture/bridge.log
+          retention-days: 14
+      - name: Upload the tested Debian 12 bridge
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: zink-ipp-debian12-arm64
+          path: native-dist/zink-ipp-debian12-arm64.tar.gz
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 14
   windows:
     name: windows-x64 native capture
     runs-on: windows-latest

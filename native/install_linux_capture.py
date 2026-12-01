@@ -16,6 +16,12 @@ import time
 from pathlib import Path
 
 
+def capture_uri(port):
+    # CUPS 2.4 then uses Print-Job and honors the synchronous raster rejection,
+    # instead of polling after a failed Send-Document.
+    return f"ipp://127.0.0.1:{port}/ipp/print?version=1.0"
+
+
 def unit_quote(value):
     value = str(value)
     if any(ord(c) < 32 for c in value):
@@ -70,7 +76,7 @@ WantedBy=default.target
         queue,
         "-E",
         "-v",
-        f"ipp://127.0.0.1:{port}/ipp/print",
+        capture_uri(port),
         "-m",
         "everywhere",
         "-o",
