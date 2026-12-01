@@ -40,8 +40,20 @@ static bool save_state(pappl_system_t *system, void *data) {
   return papplSystemSaveState(system, state_path);
 }
 
+/* Only pass the synthetic validator's fixed-format token to the worker. Never
+ * put arbitrary document titles or customer filenames in the command line. */
+static const char *capture_tag(pappl_job_t *job) {
+  const char *name = papplJobGetName(job);
+  const char prefix[] = "ZinkCapture-";
+  if (!name || strncmp(name, prefix, sizeof(prefix) - 1)) return NULL;
+  name += sizeof(prefix) - 1;
+  if (strlen(name) != 32 || strspn(name, "0123456789abcdef") != 32) return NULL;
+  return name;
+}
+
 static int run_worker(pappl_job_t *job, const char *path, const char *key, int quality) {
   char q[16];
+  const char *tag = capture_tag(job);
   snprintf(q, sizeof(q), "%d", quality);
 #ifdef _WIN32
   /* Windows filenames cannot contain quotes. Reject them before quoting args;
@@ -52,7 +64,8 @@ static int run_worker(pappl_job_t *job, const char *path, const char *key, int q
   PROCESS_INFORMATION process;
   DWORD result = 1;
   if (strchr(python_exe, '"') || strchr(config_path, '"') || strchr(path, '"')) return 1;
-  if (snprintf(command, sizeof(command), "\"%s\" -m zink_probe.ipp_worker --config \"%s\" --input \"%s\" --job-key %s --quality %s", python_exe, config_path, path, key, q) >= sizeof(command)) return 1;
+  if (snprintf(command, sizeof(command), "\"%s\" -m zink_probe.ipp_worker --config \"%s\" --input \"%s\" --job-key %s --quality %s%s%s", python_exe, config_path, path, key, q,
+               tag ? " --capture-tag " : "", tag ? tag : "") >= sizeof(command)) return 1;
   if (!MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, command, -1, wide_command, 8192) ||
       !MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, python_exe, -1, wide_python, 2048)) return 1;
   memset(&startup, 0, sizeof(startup)); startup.cb = sizeof(startup);
@@ -79,7 +92,8 @@ static int run_worker(pappl_job_t *job, const char *path, const char *key, int q
   struct timespec start, now, delay = {0, 100000000};
   char *arguments[] = {(char *)python_exe, "-m", "zink_probe.ipp_worker", "--config",
                       (char *)config_path, "--input", (char *)path, "--job-key",
-                      (char *)key, "--quality", q, NULL};
+                      (char *)key, "--quality", q, NULL, (char *)tag, NULL};
+  if (tag) arguments[11] = "--capture-tag";
   /* PAPPL is multithreaded. Spawn directly without a shell or post-fork work,
    * and bound cancellation/deadline handling just as on Windows. */
   if (clock_gettime(CLOCK_MONOTONIC, &start) ||
@@ -113,6 +127,9 @@ static bool start_job(pappl_job_t *job, pappl_pr_options_t *options, pappl_devic
   (void)device;
   if (papplJobGetCopies(job) != 1 || options->copies != 1 || options->num_pages > 1 ||
       papplJobGetNumberOfDocuments(job) > 1) {
+    const char *tag = capture_tag(job);
+    if (tag && options->num_pages > 1)
+      papplLogJob(job, PAPPL_LOGLEVEL_WARN, "Capture validation %s rejected multiple pages.", tag);
     papplJobSetReasons(job, PAPPL_JREASON_DOCUMENT_UNPRINTABLE_ERROR, PAPPL_JREASON_NONE);
     papplJobSetMessage(job, "Select currently accepts one page and one copy per job.");
     return false;
@@ -142,6 +159,9 @@ static bool start_page(pappl_job_t *job, pappl_pr_options_t *options, pappl_devi
   if (data->pages != 1 || h->cupsWidth == 0 || h->cupsHeight == 0 || h->cupsWidth > 4096 || h->cupsHeight > 4096 ||
       h->NumCopies > 1 || h->cupsBitsPerColor != 8 || h->cupsBitsPerPixel != 24 || h->cupsColorSpace != CUPS_CSPACE_SRGB ||
       h->cupsBytesPerLine != h->cupsWidth * 3 || h->cupsColorOrder != CUPS_ORDER_CHUNKED) {
+    const char *tag = capture_tag(job);
+    if (tag && data->pages > 1)
+      papplLogJob(job, PAPPL_LOGLEVEL_WARN, "Capture validation %s rejected multiple pages.", tag);
     data->failed = true;
     papplJobSetReasons(job, PAPPL_JREASON_DOCUMENT_UNPRINTABLE_ERROR, PAPPL_JREASON_NONE);
     papplJobSetMessage(job, "Expected one bounded 8-bit sRGB raster page; nothing was sent.");

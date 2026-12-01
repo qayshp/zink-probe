@@ -13,6 +13,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from uuid import uuid4
 
 from PIL import Image
 
@@ -133,11 +134,15 @@ def run(executable, root, layout="fill"):
         source = io.BytesIO()
         image.save(source, format="JPEG", quality=100)
         outcomes = []
+        capture_tag = uuid4().hex
         for quality in (4, 5):
+            attrs = attribute(0x49, "document-format", "image/jpeg")
+            if quality == 4:
+                attrs += attribute(0x42, "job-name", f"ZinkCapture-{capture_tag}")
             status, values = exchange(
                 port,
                 2,
-                attrs=attribute(0x49, "document-format", "image/jpeg"),
+                attrs=attrs,
                 job_attrs=attribute(0x23, "print-quality", quality),
                 payload=source.getvalue(),
             )
@@ -167,6 +172,10 @@ def run(executable, root, layout="fill"):
             r["state"] == "captured" and not r["bluetooth_opened"] for r in receipts
         )
         assert {r["encoding"]["sampling"] for r in receipts} == {"4:2:0", "4:4:4"}
+        assert [r.get("capture_tag") for r in receipts if r["ipp_quality"] == 4] == [
+            capture_tag
+        ]
+        assert all("capture_tag" not in r for r in receipts if r["ipp_quality"] == 5)
         assert all(r["preparation_mode"] == layout for r in receipts)
         for job in (root / "jobs").iterdir():
             manifest = json.loads((job / "preparation.json").read_text())

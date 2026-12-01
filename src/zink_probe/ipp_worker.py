@@ -9,6 +9,7 @@ import asyncio
 import hashlib
 import json
 import os
+import re
 import struct
 from dataclasses import asdict
 from pathlib import Path
@@ -119,12 +120,16 @@ async def submit(config, spec, journal, trace):
         await session.close()
 
 
-def process(config_path, input_path, key, quality):
+def process(config_path, input_path, key, quality, capture_tag=None):
     from .images import PreparationOptions, prepare_image, safe_area_preview
 
     if str(UUID(key)) != key or quality not in QUALITY:
         raise ValueError("Expected canonical job UUID and an IPP quality enum")
     config = read_config(config_path)
+    if capture_tag is not None and (
+        config["mode"] != "capture" or not re.fullmatch(r"[0-9a-f]{32}", capture_tag)
+    ):
+        raise ValueError("Synthetic validation jobs require a capture-only queue")
     root = config["data_dir"]
     incoming = root / "incoming" / f"{key}.rgb"
     path = Path(input_path)
@@ -149,6 +154,8 @@ def process(config_path, input_path, key, quality):
         "source_size": list(image.size),
         "physical_ejection_confirmed": False,
     }
+    if capture_tag is not None:
+        record["capture_tag"] = capture_tag
     write_json(output / "claim.json", record)
     try:
         q, sampling = QUALITY[quality]
@@ -204,9 +211,12 @@ def main(argv=None):
     parser.add_argument("--input", type=Path, required=True)
     parser.add_argument("--job-key", required=True)
     parser.add_argument("--quality", type=int, choices=QUALITY, default=4)
+    parser.add_argument("--capture-tag")
     args = parser.parse_args(argv)
     try:
-        code, record = process(args.config, args.input, args.job_key, args.quality)
+        code, record = process(
+            args.config, args.input, args.job_key, args.quality, args.capture_tag
+        )
     except (Exception, KeyboardInterrupt) as exc:
         code, record = 3, {"state": "stopped", "error": f"{type(exc).__name__}: {exc}"}
     print(json.dumps(record))

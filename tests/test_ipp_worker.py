@@ -51,6 +51,27 @@ def test_capture_prepares_without_transport(
     assert not args[1].exists()
 
 
+def test_synthetic_validation_tag_is_durable_and_capture_only(tmp_path, monkeypatch):
+    monkeypatch.setattr(worker, "stream_factory", forbidden)
+    args = setup(tmp_path)
+    tag = uuid4().hex
+    with pytest.raises(ValueError, match="capture-only"):
+        worker.process(*args, 4, "not-a-token")
+    code, record = worker.process(*args, 4, tag)
+    assert code == 0 and record["capture_tag"] == tag
+    receipt = tmp_path / "jobs" / args[2] / "result.json"
+    assert json.loads(receipt.read_text())["capture_tag"] == tag
+
+    live = tmp_path / "live"
+    live.mkdir()
+    args = setup(
+        live, "live", address="00:11:22:33:44:55", device_id="ab" * 16, live_after_ns=1
+    )
+    with pytest.raises(ValueError, match="capture-only"):
+        worker.process(*args, 4, tag)
+    assert not (live / "jobs").exists()
+
+
 @pytest.mark.parametrize("quality", [4, 5])
 @pytest.mark.parametrize("layout", ["fill", "preserve-edges"])
 def test_simulated_job_uses_exact_prepared_payload(tmp_path, quality, layout):

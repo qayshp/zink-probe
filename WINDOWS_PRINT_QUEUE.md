@@ -21,135 +21,99 @@ also needs `Add-Printer` with the `IppURL` parameter and administrator access
 under the Windows account that will print. The installer expects an ASCII
 installation path without quotes. [Microsoft IPP command reference](https://learn.microsoft.com/en-us/powershell/module/printmanagement/add-printer?view=windowsserver2025-ps#-ippurl)
 
-### 1. Download the three pieces
+### 1. Download and extract Windows setup
 
-Choose successful runs for the **same commit** so the bridge, worker, and
-installer come from the same build. Sign in to GitHub to download the
-artifacts. If they have expired, a project collaborator can build a matching
-set. You can [try the desktop simulator](FIRST_PRINT.md#try-the-desktop-workflow-without-paper)
-from a source install while waiting for the native download.
-[GitHub artifact download guide](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/download-workflow-artifacts)
+Get **zink-windows-setup-x64.zip** from the
+[project downloads](DOWNLOADS.md) and extract it completely. The ZIP contains
+the native bridge, a matching Python wheel, setup scripts and dependency
+notices. Follow the downloads page for Actions artifacts if there is no
+release asset. Setup downloads the wheel's image dependency from your
+configured Python package index.
 
-| What to get | Where it comes from | What you use locally |
-| --- | --- | --- |
-| `zink-ipp-windows-x64` | [Native IPP queue workflow](https://github.com/qayshp/zink-probe/actions/workflows/native-queue.yml) | Extract the GitHub download, then extract the inner `zink-ipp-windows-x64.zip`. Use the folder that directly contains `zink-ipp.exe`, its DLLs and `SHA256.json`. Keep the license files with them. |
-| `zink-probe-wheel-windows-latest` | [Portable core workflow](https://github.com/qayshp/zink-probe/actions/workflows/ci.yml) | Extract the GitHub download and keep the `.whl` file intact. |
-| Matching source | The commit shown in both workflow runs | Download its source ZIP or check out that commit. The ZIP URL is `https://github.com/qayshp/zink-probe/archive/<commit>.zip`. The `native` folder contains the PowerShell installer. |
+### 2. Check and install the capture queue
 
-### 2. Create the capture queue
-
-Open PowerShell **as administrator under the account that will print**, go to
-the extracted source folder, and replace the sample paths below. Installation
-fetches the wheel's image dependency from the configured Python package index.
-The printer can stay off during capture setup.
+Open **Windows PowerShell** as administrator under the account that will print.
+Change to the extracted folder containing `Install-SelectQueue.ps1`. The printer
+can stay off for setup and capture.
 
 ```powershell
-$setup = @{
-    NativeDirectory = 'C:\path\to\extracted-runtime'
-    Wheel = 'C:\path\to\zink_probe-0.1.0-py3-none-any.whl'
-    Python = 'C:\path\to\python.exe'
-}
-& ($setup.Python) -c "import sys, struct; print(sys.version.split()[0], struct.calcsize('P') * 8)"
-(Get-Command Add-Printer).Parameters.ContainsKey('IppURL')
-.\native\Install-SelectQueue.ps1 @setup -PlanOnly
+.\Install-SelectQueue.ps1 -Preflight
+.\Install-SelectQueue.ps1
 ```
 
-Look for Python 3.11 or newer with `64`, and `True` from the parameter check.
-The plan should name **HP Sprocket Select (capture)** and show the default
-port `8631`. `-PlanOnly` shows the proposed layout without checking the files
-or installing anything.
-Once the paths and plan are right, use the same PowerShell session and run:
+Preflight checks Python and venv support, the native executable, Windows IPP
+commands, install directory permissions and whether the loopback port is
+available. It makes no installation changes. If you have several Python
+versions, add `-Python 'C:\path\to\python.exe'` to both commands. For source
+builds, `-NativeDirectory` and `-Wheel` can point to matching unpackaged files.
 
-```powershell
-.\native\Install-SelectQueue.ps1 @setup
-Get-Printer -Name 'HP Sprocket Select (capture)' |
-    Select-Object Name, DriverName, PortName
-```
+Setup creates **HP Sprocket Select (capture)** using **Microsoft IPP Class
+Driver**. The queue listens on `127.0.0.1:8631` through the bridge's per-user
+logon task. The window can be closed once setup finishes.
 
-The queue should use **Microsoft IPP Class Driver**. The installer creates a
-private runtime under `%LOCALAPPDATA%\ZinkProbe` and a scheduled task that runs
-as the current user at logon. The local bridge listens on `127.0.0.1:8631` by
-default.
-
-If PowerShell reports that the downloaded script is unsigned, check the
-effective policy with `Get-ExecutionPolicy`. For `RemoteSigned`, Microsoft
-documents reviewing the script and its source before using the file's
-**Properties → Unblock** control. Follow your organization's signing policy
-on managed computers. [Microsoft PowerShell signing guide](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_signing#run-unsigned-scripts-using-the-remotesigned-policy)
+If PowerShell reports that the downloaded script is unsigned, check your
+policy with `Get-ExecutionPolicy`. For `RemoteSigned`, Microsoft documents
+reviewing the downloaded scripts before using the ZIP's **Properties →
+Unblock** control and extracting it again. Follow your organization's signing
+policy on managed computers. [Microsoft PowerShell signing guide](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_signing#run-unsigned-scripts-using-the-remotesigned-policy)
 
 ### 3. Preview a single captured page
 
-In a photo application, send **one page, one copy** of a test image to **HP
-Sprocket Select (capture)**. Use color and **58 × 87 mm** paper in the app's
-preview. Find the newest job under `%LOCALAPPDATA%\ZinkProbe\capture\jobs`.
-Open `preview.png` and check that `result.json` says `captured` and
-`"bluetooth_opened": false`. This stays on the computer and uses no paper.
+```powershell
+.\Validate-CaptureQueue.ps1
+```
 
-For additional synthetic tests, `Validate-CaptureQueue.ps1` also checks
-landscape and rejection of a two-page job. That last case can leave a failed
-capture spooler entry and diagnostic raster in
-`capture\incoming`. Use the single-page test above for normal setup. If you ran
-the rejection test, resolve its capture-only queue entry and archive the
-confirmed failed capture raster before progressing to Live. The installer
-also refuses to activate over incomplete capture worker records.
-[Capture validation script](native/Validate-CaptureQueue.ps1)
+The validator checks the Windows queue's exact IPP address, the process
+that owns its loopback listener, and the process's capture configuration.
+It sends one synthetic portrait page through the Windows spooler, then reports
+that page's preview and receipt paths and confirms the queue is empty. Open the
+printed `Preview` path in your image viewer. The receipt reports `captured` and
+`bluetooth_opened: false`.
 
-### 4. Pair and verify the printer before enabling Live
+To preview your own photo, choose **HP Sprocket Select (capture)** and use
+color, **58 × 87 mm**, one page and one copy. Your files and processing stay on
+the computer. `-Test Landscape` runs one synthetic landscape page.
+`-Test MultipageRejection` is a developer test that deliberately leaves
+failure evidence. Use it on a disposable Windows account or VM with its own
+capture installation and pass the matching explicit `-Root` and `-Port`.
+
+### 4. Pair, enroll and enable the live queue
 
 1. Wake the Select and pair it under **Settings → Bluetooth & devices → Add
-   device → Bluetooth**. Close any other app connected to this printer before
-   running the check. [Microsoft Bluetooth pairing guide](https://support.microsoft.com/en-us/windows/hardware/bluetooth/pair-a-bluetooth-device-in-windows)
-2. Obtain its trusted Classic Bluetooth address and 32-hex-digit protocol
-   device ID. Use an existing private configuration for this exact printer, or
-   run the [macOS read-only probe](README.md#discover-and-probe) on the same
-   Select. From a successful probe copy `rfcomm.identity.bluetooth_mac` and
-   `rfcomm.identity.device_id`. Windows pairing and the Windows check do not
-   provision the protocol ID. Keep the capture queue if you have only Windows
-   and have not yet obtained those values.
-3. Save the two values in a private `device.json` outside the source tree.
-   Here is the file format. Replace both example values with your actual ones.
-
-   ```json
-   {
-     "address": "AA:BB:CC:DD:EE:FF",
-     "device_id": "00000000000000000000000000000000"
-   }
-   ```
-
-4. Use the capture installation's Python environment for one read-only
-   connection on Windows. In the elevated session from step 2:
+   device → Bluetooth**. Close other apps connected to the Select before
+   enrolling it. [Microsoft Bluetooth pairing guide](https://support.microsoft.com/en-us/windows/hardware/bluetooth/pair-a-bluetooth-device-in-windows)
+2. In the same PowerShell window, use the CLI installed with the capture
+   bridge. Replace the example address with your Select's address from the
+   list. Enrollment verifies the protocol identity and saves it to the named
+   private profile.
 
    ```powershell
-   $root = Join-Path $env:LOCALAPPDATA 'ZinkProbe'
-   $deviceConfig = Join-Path $root 'device.json'  # Or the path where you saved it
-   $device = Get-Content -LiteralPath $deviceConfig -Raw | ConvertFrom-Json
-   $checkLog = Join-Path $root "check-before-live-$([guid]::NewGuid()).jsonl"
-   & (Join-Path $root 'venv\Scripts\python.exe') -m zink_probe.jobs.windows_probe `
-       --address $device.address --device-id $device.device_id --sessions 1 --log $checkLog
+   $task = Get-ScheduledTask -TaskName 'ZinkProbe-Select'
+   $bin = Split-Path -Parent $task.Actions[0].Execute
+   $zink = Join-Path (Split-Path -Parent $bin) 'venv\Scripts\zink.exe'
+   $profile = Join-Path $env:LOCALAPPDATA 'ZinkProbe\device.json'
+   & $zink enroll --list
+   & $zink enroll --address AA:BB:CC:DD:EE:FF --output $profile
+   & $zink status --profile $profile
    ```
 
-   Look for `"ok": true`, `"identity_matched": true`, and a status reporting
-   `"print_status": "idle"`, `"queue_status": "empty"`, zero system flags, and
-   at least 30% battery. The live job checks readiness again just before
-   submission. [Windows connection troubleshooting](WINDOWS_ADAPTER.md#troubleshooting)
-
-5. Finish any pending capture and confirm the capture queue is empty. Rerun the
-   installer with the same `$setup` and private configuration:
+   Run the readiness check with the printer awake. The engine also checks
+   readiness immediately before it sends a job.
+   [Windows Bluetooth troubleshooting](WINDOWS_ADAPTER.md#troubleshooting)
+3. Explicitly enable the live queue after reviewing the capture preview.
 
    ```powershell
-   Get-PrintJob -PrinterName 'HP Sprocket Select (capture)'
+   .\Install-SelectQueue.ps1 -Mode Live -DeviceConfig $profile -Preflight
+   .\Install-SelectQueue.ps1 -Mode Live -DeviceConfig $profile
    ```
 
-   When that command returns an empty list, run:
-
-   ```powershell
-   .\native\Install-SelectQueue.ps1 @setup -Mode Live -DeviceConfig $deviceConfig
-   Get-Printer -Name 'HP Sprocket Select' | Select-Object Name, DriverName
-   ```
-
-Live activation stops the capture task, creates a fresh `live` data directory,
-and renames the empty capture queue to **HP Sprocket Select**. Your capture
-files remain available in the capture directory. The installer submits no job.
+The live queue appears as **HP Sprocket Select**. It has its own logon task and
+loopback port, `8641` by default. **HP Sprocket Select (capture)** stays
+available on port `8631` for paperless previews. Private captures and job
+records carry forward when you remove and reinstall a queue using the same
+profile and options. For custom ports, pass `-Port` consistently to setup,
+validation and removal. If the capture port is custom, also pass it as
+`-CapturePort` when enabling Live. Setup submits no print job.
 
 ## First physical print
 
@@ -257,26 +221,36 @@ or failed claims to force retries. Use the existing read-only protocol tools to
 check the device and investigate uncertain work first. An aborted job with no
 final receipt may mean a stopped worker, not that the printer received nothing.
 
-If the queue is unavailable, check the local task and listener first. The
-commands below use the default borderless profile and port. For Preserve edges,
-use `ZinkProbe-Select-PreserveEdges` and `8632`.
+If the queue is unavailable, check the corresponding task and listener first.
+The borderless live defaults are below. Capture uses `ZinkProbe-Select` and
+`8631`. The Preserve edges profiles use `ZinkProbe-Select-PreserveEdges-Live`
+and `8642` for live, or `ZinkProbe-Select-PreserveEdges` and `8632` for capture.
 
 ```powershell
-Get-ScheduledTask -TaskName 'ZinkProbe-Select' | Select-Object TaskName, State
-Get-NetTCPConnection -LocalAddress '127.0.0.1' -LocalPort 8631 -State Listen
+Get-ScheduledTask -TaskName 'ZinkProbe-Select-Live' | Select-Object TaskName, State
+Get-NetTCPConnection -LocalAddress '127.0.0.1' -LocalPort 8641 -State Listen
 ```
 
-If installation stopped partway, preserve the existing folders and inspect
-the current task, queue and mode-specific `bridge.log` before proceeding. A
-queue that appears in Windows can still have a stopped bridge or an unavailable
-Bluetooth printer.
+If setup fails, review its rollback message. A successful rollback restores the
+prior registered queues and tasks. The mode's private directory is retained for
+diagnosis and allows a retry with the same settings. If rollback needs
+inspection, check the named task, queue and mode-specific `bridge.log` before
+retrying.
 
-The scheduled task is **ZinkProbe-Select**. To remove the integration while idle,
-remove the named Windows printer, stop/unregister that task, and retain the private
-directory until every outstanding device job is understood. No Bluetooth pairing
-needs to be removed. The installer deliberately refuses to overwrite an existing
-mode's data directory; upgrades must preserve journals and stop the idle bridge
-before replacing its binaries.
+Remove an idle queue created by this installer from the same elevated Windows
+PowerShell window. Select the queue explicitly. If it is the Windows default,
+first choose a different default under **Printers & scanners**.
+
+```powershell
+.\Remove-SelectQueue.ps1 -Mode Capture
+.\Remove-SelectQueue.ps1 -Mode Live    # Only if you want to remove the live queue
+```
+
+Add `-PreparationMode PreserveEdges` and any custom `-Root` or `-Port` that
+you used at setup. Removal unregisters that queue and its managed task, keeping
+private captures and journals. A queue from an older prototype setup may use
+the same capture-era task name for Live on port `8631`. The new scripts stop
+if ownership differs. Check the existing task before planning a migration.
 
 ## Implementation and reproducibility
 
