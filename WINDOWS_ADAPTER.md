@@ -19,7 +19,7 @@ Bluetooth radio, and an already paired Select. Install the downloaded wheel
 from the Portable core workflow into a project virtual environment. Replace
 the sample wheel path and paired printer address with your own. If you already
 installed the capture queue, you can use its Python environment instead.
-[Windows package downloads and setup](WINDOWS_PRINT_QUEUE.md#1-download-the-three-pieces)
+[Windows package downloads and setup](WINDOWS_PRINT_QUEUE.md#1-download-and-extract-windows-setup)
 
 ```powershell
 python -m venv .venv
