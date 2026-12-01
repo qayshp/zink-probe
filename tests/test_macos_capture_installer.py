@@ -1,6 +1,7 @@
 import plistlib
 import socket
 import subprocess
+from dataclasses import replace
 
 import pytest
 
@@ -109,3 +110,17 @@ def test_does_not_remove_queue_appearing_during_launch(monkeypatch, capture, sys
     assert system["uri"] == capture.uri
     assert not capture.plist.exists()
     assert not system["loaded"]
+
+
+def test_remove_matches_launchctl_canonical_plist(monkeypatch, capture, system):
+    installer.install(capture)
+    alias = capture.agents.with_name("LinkedAgents")
+    try:
+        alias.symlink_to(capture.agents, target_is_directory=True)
+    except OSError as error:
+        pytest.skip(f"Cannot create a test directory link: {error}")
+    original = installer.service_status
+    monkeypatch.setattr(installer, "service_status", lambda target: original(capture))
+    installer.remove(replace(capture, agents=alias))
+    assert not capture.plist.exists()
+    assert not system["loaded"] and system["uri"] is None

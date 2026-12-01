@@ -172,11 +172,14 @@ def remove(capture, *, remove_queue=True):
             "Saved configuration does not match this capture installation."
         )
     running = service_status(capture)
-    if running.returncode == 0 and not any(
-        line.strip() == f"path = {capture.plist}"
-        for line in running.stdout.splitlines()
-    ):
-        raise ValueError("Loaded LaunchAgent has a different property-list path.")
+    if running.returncode == 0:
+        paths = [
+            Path(line.strip().removeprefix("path = ")).resolve()
+            for line in running.stdout.splitlines()
+            if line.strip().startswith("path = ")
+        ]
+        if paths != [capture.plist.resolve()]:
+            raise ValueError("Loaded LaunchAgent has a different property-list path.")
     uri = queue_uri(capture) if remove_queue else None
     if uri not in (None, capture.uri):
         raise ValueError("Existing CUPS queue has a different endpoint.")

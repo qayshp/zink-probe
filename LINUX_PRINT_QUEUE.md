@@ -36,6 +36,11 @@ and ID. This covers explicit raster rejection before a worker runs. Continue
 to use the capture receipt for worker and asynchronous failures. Live queues
 are outside this milestone.
 
+On the Debian 12 ARM64 CI spooler, the two one-page controls both finished
+with state 9 in CUPS and PAPPL. The two-page check finished with state 7
+(canceled) in CUPS and state 8 (aborted) in PAPPL, with no new worker receipt
+or JPEG. [Debian CUPS validation](https://github.com/qayshp/zink-probe/actions/runs/46740218733)
+
 ## Install the capture queue
 
 Run from the project checkout as the user who will run the capture service.

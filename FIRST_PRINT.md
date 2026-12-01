@@ -145,6 +145,8 @@ and close another app's active printer session before retrying the read.
 
 ## Use the CLI on macOS or Linux
 
+The same CLI also works on Windows as an alternative to File → Print.
+
 The following commands work on Windows and Linux with the enrollment profile.
 For macOS, use `--address PRINTER_MAC --device-id DEVICE_ID` for `status`
 and `--device-id DEVICE_ID` for `plan` in place of `--profile`.

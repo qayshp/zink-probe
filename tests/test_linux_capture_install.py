@@ -30,9 +30,14 @@ def test_plan_is_capture_only_and_separates_profiles(tmp_path):
         assert "NoNewPrivileges=yes" in unit
         assert "RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6" in unit
         assert "AF_BLUETOOTH" not in unit
-        assert "printer-error-policy=abort-job" in register
-        assert "printer-is-shared=false" in register
-        assert "-d" not in register  # no change to default printer
+        configure, enable = register
+        assert "printer-error-policy=abort-job" in configure
+        assert "printer-is-shared=false" in configure
+        assert "-d" not in configure and "-d" not in enable
+        assert "-E" not in configure and "-E" in enable
+        base = configure[configure.index("-v") + 1]
+        assert base.endswith("/ipp/print")
+        assert enable[enable.index("-v") + 1] == base + "?version=1.0"
 
 
 def test_service_argument_escaping_preserves_literal_paths():
