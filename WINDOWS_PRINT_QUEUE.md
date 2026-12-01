@@ -252,6 +252,25 @@ private captures and journals. A queue from an older prototype setup may use
 the same capture-era task name for Live on port `8631`. The new scripts stop
 if ownership differs. Check the existing task before planning a migration.
 
+## Stage Windows setup updates automatically
+
+Run the update helper from the extracted setup bundle with a virtual
+environment containing this project’s wheel. The opt-in task runs daily as
+your current user. The candidate channel includes prereleases.
+
+```powershell
+.\.venv\Scripts\python.exe .\schedule_queue_updates.py enable --channel candidate
+.\.venv\Scripts\python.exe .\schedule_queue_updates.py status
+.\.venv\Scripts\python.exe .\schedule_queue_updates.py run
+```
+
+Pass `--installed-version` if you know the currently installed setup version.
+The helper verifies and saves the complete Windows setup archive in the
+reported data directory’s `staged/<version>` folder. `status` displays the
+last result, and `run` checks immediately. Apply staged setup through the
+normal installer during an idle maintenance window. `disable` removes the
+update-only task and keeps the staged archives.
+
 ## Implementation and reproducibility
 
 [`native/select-app.c`](native/select-app.c) supplies PAPPL's raster callbacks.

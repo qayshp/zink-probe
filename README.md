@@ -83,9 +83,10 @@ The experimental BLE Pilot also has a separate simulator download.
 [iOS build runs](https://github.com/qayshp/zink-probe/actions/workflows/ios-probe.yml) ·
 [iOS targets and local signing](ios/README.md)
 
-On desktop, `zink update check` checks the stable release channel, and
-`zink update download` verifies and saves a CLI wheel or a native bridge
-package for your platform. See the [desktop update guide](UNIFIED_CLI.md#desktop-updates).
+On desktop, `zink update check` checks the stable release channel. Use
+`--channel candidate` to include prereleases. Automatic updates for a
+standalone CLI environment and automatic staging for Print-dialog queue
+packages are opt-in. See the [desktop update guide](UNIFIED_CLI.md#desktop-updates).
 
 ## Offline image preparation
 
@@ -305,7 +306,7 @@ Results and failures are also logged and flushed immediately.
 Logs can contain device names, serial numbers, Bluetooth addresses, and nearby HP
 advertisement data. They are created with mode `0600` and ignored by Git. Review
 them before sharing. Printer operations are local. Explicit update commands
-contact GitHub for release metadata and assets.
+and opt-in update schedules contact GitHub for release metadata and assets.
 
 ## Read-only boundary
 

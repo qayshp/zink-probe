@@ -40,6 +40,19 @@ The separate simulator archive cannot connect to a physical Select.
    on the iPhone if Xcode asks, then run again. Open **Select Probe** on the phone.
    [Apple's Developer Mode guide](https://developer.apple.com/documentation/xcode/enabling-developer-mode-on-a-device)
 
+## Update the iPhone app
+
+For a development-signed install, pull the new source and run the same Xcode
+scheme again with your existing team and bundle IDs. Xcode installs the app
+and its embedded Share extension together. The GitHub desktop release and
+its updater apply to the desktop software.
+
+An iPhone beta distributed through TestFlight can receive updates when the
+tester enables **Automatic Updates** on the app's page in TestFlight.
+An App Store build uses Apple's automatic app updates. This project currently
+installs its iPhone apps through Xcode. [TestFlight update settings](https://testflight.apple.com/) ·
+[Apple app update settings](https://support.apple.com/en-us/102629)
+
 ## Print one photo from Photos
 
 1. Turn on the Select, load paper, and keep it awake and near the phone. Charge

@@ -240,7 +240,7 @@ jobs:
         run: |
           New-Item -ItemType Directory -Path logs/windows-setup/wheel | Out-Null
           Copy-Item logs/windows-runtime logs/windows-setup/runtime -Recurse
-          Copy-Item native/Install-SelectQueue.ps1,native/Remove-SelectQueue.ps1,native/Validate-CaptureQueue.ps1,native/Windows-QueueCommon.ps1 logs/windows-setup
+          Copy-Item native/Install-SelectQueue.ps1,native/Remove-SelectQueue.ps1,native/Validate-CaptureQueue.ps1,native/Windows-QueueCommon.ps1,native/schedule_queue_updates.py logs/windows-setup
           python -m pip install build
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -m build --wheel --outdir logs/windows-setup/wheel

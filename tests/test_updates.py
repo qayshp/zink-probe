@@ -12,6 +12,7 @@ _ASSET = "zink_probe-0.2.0-py3-none-any.whl"
 _PAYLOAD = b"verified download fixture"
 _SHA256 = hashlib.sha256(_PAYLOAD).hexdigest()
 _LATEST = "https://api.github.com/repos/qayshp/zink-probe/releases/latest"
+_CANDIDATES = "https://api.github.com/repos/qayshp/zink-probe/releases?per_page=20"
 _RELEASE = "https://github.com/qayshp/zink-probe/releases"
 
 
@@ -260,3 +261,77 @@ def test_github_asset_redirect_accepts_the_release_cdn():
         request, None, 302, "redirect", {}, location
     )
     assert redirected.full_url == location
+
+
+def _candidate(version, *, prerelease=True):
+    wheel = f"zink_probe-{version}-py3-none-any.whl"
+    release = _release(wheel)
+    release.update(tag_name=f"v{version}", prerelease=prerelease)
+    release["assets"][0]["browser_download_url"] = (
+        f"{_RELEASE}/download/v{version}/{wheel}"
+    )
+    return release
+
+
+def test_candidate_orders_numeric_versions_and_exact_wheel(monkeypatch, tmp_path):
+    releases = [
+        _candidate("0.1.0", prerelease=False),
+        _candidate("0.2.0rc2"),
+        _candidate("0.2.0rc10"),
+        _candidate("0.3.0rc9") | {"draft": True},
+        _candidate("0.4.0"),  # Stable tag marked as a prerelease.
+    ]
+    paths = []
+
+    def open_url(url, hosts, *, accept):
+        paths.append(url)
+        if url == _CANDIDATES:
+            return io.BytesIO(json.dumps(releases).encode())
+        return io.BytesIO(_PAYLOAD)
+
+    monkeypatch.setattr(updates, "_open", open_url)
+    checked = updates.check("cli", installed="0.2.0rc2", channel="candidate")
+    downloaded = updates.download_checked(checked, tmp_path)
+    wheel = "zink_probe-0.2.0rc10-py3-none-any.whl"
+    assert checked["asset_name"] == wheel and checked["status"] == "available"
+    assert downloaded["status"] == "downloaded"
+    assert (tmp_path / wheel).read_bytes() == _PAYLOAD
+    assert paths == [_CANDIDATES, f"{_RELEASE}/download/v0.2.0rc10/{wheel}"]
+
+
+def test_candidate_never_replaces_same_stable_version(monkeypatch):
+    releases = [_candidate("0.1.0rc1")]
+    monkeypatch.setattr(
+        updates,
+        "_open",
+        lambda *args, **kwargs: io.BytesIO(json.dumps(releases).encode()),
+    )
+    assert (
+        updates.check("cli", installed="0.1.0", channel="candidate")["status"]
+        == "installed_newer"
+    )
+    releases.append(_candidate("0.1.0", prerelease=False))
+    assert (
+        updates.check("cli", installed="0.1.0rc1", channel="candidate")[
+            "latest_version"
+        ]
+        == "0.1.0"
+    )
+
+
+def test_stable_channel_accepts_running_candidate_but_only_offers_stable(monkeypatch):
+    calls = _mock_release(monkeypatch, _release())
+    checked = updates.check("cli", installed="0.2.0rc1")
+    assert checked["latest_version"] == "0.2.0" and checked["status"] == "available"
+    assert calls == [_LATEST]
+
+
+def test_windows_setup_is_a_distinct_verified_asset(monkeypatch):
+    monkeypatch.setattr(updates.platform, "system", lambda: "Windows")
+    monkeypatch.setattr(updates.platform, "machine", lambda: "AMD64")
+    asset = "zink-windows-setup-x64.zip"
+    _mock_release(monkeypatch, _release(asset))
+    assert updates.check("windows-setup")["asset_name"] == asset
+    monkeypatch.setattr(updates.platform, "system", lambda: "Darwin")
+    with pytest.raises(updates.UpdateError, match="only on Windows"):
+        updates.check("windows-setup")

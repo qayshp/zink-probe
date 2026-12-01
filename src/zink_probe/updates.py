@@ -1,4 +1,4 @@
-"""Check and download stable zink-probe release assets without installing them."""
+"""Check and download verified zink-probe release assets without installing them."""
 
 import hashlib
 import json
@@ -15,6 +15,7 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 _REPOSITORY = "qayshp/zink-probe"
 _LATEST = f"https://api.github.com/repos/{_REPOSITORY}/releases/latest"
+_CANDIDATES = f"https://api.github.com/repos/{_REPOSITORY}/releases?per_page=20"
 _RELEASES = f"https://github.com/{_REPOSITORY}/releases"
 _API_HOSTS = frozenset({"api.github.com"})
 _ASSET_HOSTS = frozenset(
@@ -25,21 +26,32 @@ _ASSET_HOSTS = frozenset(
     }
 )
 _VERSION_PATTERN = r"(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})"
+_RELEASE_VERSION_PATTERN = _VERSION_PATTERN + r"(?:rc([1-9][0-9]{0,8}))?"
+CHANNELS = ("stable", "candidate")
+TARGETS = ("cli", "queue", "windows-setup")
 _METADATA_LIMIT = 1024 * 1024
 _ASSET_LIMIT = 256 * 1024 * 1024
 _CHUNK_SIZE = 64 * 1024
 _SOCKET_TIMEOUT = 15
+_NOT_FOUND = object()
 
 
 class UpdateError(ValueError):
     """A release or download could not be verified."""
 
 
-def _version(value):
-    match = re.fullmatch(_VERSION_PATTERN, value)
+def _version(value, *, stable=False):
+    pattern = _VERSION_PATTERN if stable else _RELEASE_VERSION_PATTERN
+    match = re.fullmatch(pattern, value)
     if not match:
-        raise UpdateError("Expected a stable version in MAJOR.MINOR.PATCH form")
-    return tuple(int(part) for part in match.groups())
+        raise UpdateError(
+            "Expected a stable version in MAJOR.MINOR.PATCH form"
+            if stable
+            else "Expected a version in MAJOR.MINOR.PATCH or MAJOR.MINOR.PATCHrcN form"
+        )
+    number = tuple(map(int, match.groups()[:3]))
+    candidate = None if stable else match[4]
+    return number + (candidate is None, int(candidate or 0))
 
 
 def _queue_asset():
@@ -110,56 +122,103 @@ def _chunks(response, limit, deadline):
     raise UpdateError("GitHub update request timed out")
 
 
-def _latest_release():
+def _release_metadata(url):
     deadline = monotonic() + 30
     try:
-        with _open(_LATEST, _API_HOSTS, accept="application/vnd.github+json") as reply:
+        with _open(url, _API_HOSTS, accept="application/vnd.github+json") as reply:
             contents = b"".join(_chunks(reply, _METADATA_LIMIT, deadline))
     except HTTPError as error:
         error.close()
         if error.code == 404:
-            return None
+            return _NOT_FOUND
         raise UpdateError(f"GitHub release check failed (HTTP {error.code})") from error
     except (OSError, HTTPException) as error:
         raise UpdateError("Could not read release metadata from GitHub") from error
     try:
-        release = json.loads(contents)
+        return json.loads(contents)
     except (ValueError, RecursionError) as error:
         raise UpdateError("Invalid GitHub release metadata") from error
-    if (
-        not isinstance(release, dict)
-        or release.get("draft") is not False
-        or release.get("prerelease") is not False
-        or not isinstance(release.get("assets"), list)
-    ):
+
+
+def _valid_release(release):
+    return (
+        isinstance(release, dict)
+        and release.get("draft") is False
+        and type(release.get("prerelease")) is bool
+        and isinstance(release.get("assets"), list)
+    )
+
+
+def _release_version(tag, *, stable):
+    if not isinstance(tag, str) or not tag.startswith("v"):
+        raise UpdateError("Expected a GitHub release tag starting with v")
+    return _version(tag[1:], stable=stable)
+
+
+def _latest_release(channel):
+    if channel == "candidate":
+        releases = _release_metadata(_CANDIDATES)
+        if releases is _NOT_FOUND:
+            return None
+        if not isinstance(releases, list):
+            raise UpdateError("Expected a list of published GitHub releases")
+        eligible = {}
+        for release in releases:
+            if not _valid_release(release):
+                continue
+            tag = release.get("tag_name")
+            try:
+                order = _release_version(tag, stable=not release["prerelease"])
+            except UpdateError:
+                continue
+            is_final = order[3]
+            if is_final and release["prerelease"]:
+                continue  # Do not accept a stable tag marked as a prerelease.
+            if order in eligible:
+                raise UpdateError("Expected one GitHub release per version")
+            eligible[order] = release
+        return eligible[max(eligible)] if eligible else None
+    release = _release_metadata(_LATEST)
+    if release is _NOT_FOUND:
+        return None
+    if not _valid_release(release) or release.get("prerelease") is not False:
         raise UpdateError("Expected metadata for a published stable GitHub release")
     return release
 
 
-def check(target: str, *, installed: str | None = None) -> dict:
-    """Describe the latest stable release and its asset for the current host."""
-    if target not in ("cli", "queue"):
-        raise UpdateError("Update target must be cli or queue")
+def _native_asset(target):
+    if target == "windows-setup":
+        if platform.system() != "Windows":
+            raise UpdateError("The Windows setup bundle is available only on Windows")
+        _queue_asset()  # Also reject unsupported processor architectures.
+        return "zink-windows-setup-x64.zip"
+    return _queue_asset() if target == "queue" else None
+
+
+def check(target: str, *, installed: str | None = None, channel="stable") -> dict:
+    """Describe the newest release on the selected channel and its host asset."""
+    if target not in TARGETS:
+        raise UpdateError("Update target must be cli, queue or windows-setup")
+    if channel not in CHANNELS:
+        raise UpdateError("Update channel must be stable or candidate")
     installed_version = None if installed is None else _version(installed)
     # Validate the target and host before contacting GitHub.
-    queue_asset = _queue_asset() if target == "queue" else None
+    native_asset = _native_asset(target)
     result = {
         "status": "no_release",
         "target": target,
         "installed_version": installed,
         "release_url": _RELEASES,
     }
-    release = _latest_release()
+    if channel != "stable":
+        result["channel"] = channel
+    release = _latest_release(channel)
     if release is None:
         return result
     tag = release.get("tag_name")
-    if not isinstance(tag, str) or not tag.startswith("v"):
-        raise UpdateError(
-            "Latest GitHub release tag must have the form vMAJOR.MINOR.PATCH"
-        )
+    latest_version = _release_version(tag, stable=not release["prerelease"])
     version = tag[1:]
-    latest_version = _version(version)
-    name = queue_asset or f"zink_probe-{version}-py3-none-any.whl"
+    name = native_asset or f"zink_probe-{version}-py3-none-any.whl"
     result.update(
         tag=tag,
         latest_version=version,
@@ -185,25 +244,48 @@ def check(target: str, *, installed: str | None = None) -> dict:
         )
     asset = matches[0]
     size = asset.get("size")
-    if type(size) is not int or not 0 < size <= _ASSET_LIMIT:
-        raise UpdateError("GitHub release asset has an invalid size")
     digest = asset.get("digest")
-    if not isinstance(digest, str) or not re.fullmatch(r"sha256:[0-9a-f]{64}", digest):
-        raise UpdateError("GitHub release asset has no valid SHA-256 digest")
+    sha256 = (
+        digest.removeprefix("sha256:")
+        if isinstance(digest, str) and digest.startswith("sha256:")
+        else None
+    )
+    _validate_asset(size, sha256)
     url = f"{_RELEASES}/download/{tag}/{name}"
     if asset.get("browser_download_url") != url:
         raise UpdateError(
             "GitHub release asset URL does not match the expected release"
         )
-    result.update(status="available", size=size, sha256=digest.removeprefix("sha256:"))
+    result.update(status="available", size=size, sha256=sha256)
     return result
 
 
-def download(target: str, destination: Path, *, installed: str | None = None) -> dict:
+def _validate_asset(size, sha256):
+    if type(size) is not int or not 0 < size <= _ASSET_LIMIT:
+        raise UpdateError("GitHub release asset has an invalid size")
+    if not isinstance(sha256, str) or not re.fullmatch(r"[0-9a-f]{64}", sha256):
+        raise UpdateError("GitHub release asset has no valid SHA-256 digest")
+
+
+def download(
+    target: str, destination: Path, *, installed: str | None = None, channel="stable"
+) -> dict:
     """Save a verified release asset in an existing directory without overwriting."""
-    result = check(target, installed=installed)
+    result = check(target, installed=installed, channel=channel)
+    return download_checked(result, destination)
+
+
+def download_checked(result: dict, destination: Path) -> dict:
+    """Save the exact asset selected by check, with no second metadata lookup."""
     if result["status"] != "available":
         return result
+    tag = result.get("tag")
+    target = result.get("target")
+    _release_version(tag, stable=result.get("channel", "stable") != "candidate")
+    expected_asset = _native_asset(target) or f"zink_probe-{tag[1:]}-py3-none-any.whl"
+    if target not in TARGETS or result.get("asset_name") != expected_asset:
+        raise UpdateError("Update did not select the expected release asset")
+    _validate_asset(result.get("size"), result.get("sha256"))
     if not destination.is_dir():
         raise UpdateError("Update destination must be an existing directory")
     output = destination / result["asset_name"]
@@ -247,5 +329,4 @@ def download(target: str, destination: Path, *, installed: str | None = None) ->
         raise UpdateError(
             "Could not download and save the verified release asset"
         ) from error
-    result.update(status="downloaded", path=str(output))
-    return result
+    return {**result, "status": "downloaded", "path": str(output)}

@@ -23,7 +23,7 @@ installed the capture queue, you can use its Python environment instead.
 
 ```powershell
 python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install 'C:\path\to\zink_probe-0.1.0-py3-none-any.whl'
+.\.venv\Scripts\python.exe -m pip install 'C:\path\to\zink_probe-0.1.0rc1-py3-none-any.whl'
 .\.venv\Scripts\zink.exe enroll --list
 .\.venv\Scripts\zink.exe enroll --address AA:BB:CC:DD:EE:FF --output select-printer.json
 .\.venv\Scripts\zink.exe status --profile select-printer.json

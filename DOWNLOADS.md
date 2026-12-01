@@ -1,9 +1,9 @@
 # Desktop downloads and setup checks
 
 Use the [first-print guide](FIRST_PRINT.md) to choose a platform and start
-with a preview or capture. The project currently distributes development
-builds through GitHub Actions. A published stable release, when available,
-will be listed on the [Releases page](https://github.com/qayshp/zink-probe/releases).
+with a preview or capture. Published release candidates and stable releases
+appear on the [Releases page](https://github.com/qayshp/zink-probe/releases).
+GitHub Actions also carries temporary development builds.
 
 ## Choose your files
 
@@ -42,7 +42,7 @@ you downloaded.
 
 ```sh
 python3 -m venv .venv
-.venv/bin/python -m pip install './zink_probe-0.1.0-py3-none-any.whl[images]'
+.venv/bin/python -m pip install './zink_probe-0.1.0rc1-py3-none-any.whl[images]'
 .venv/bin/python native/desktop_preflight.py --installed
 ```
 
@@ -65,8 +65,9 @@ setup includes dependency DLLs and needs the Microsoft IPP Class Driver.
    the artifact to satisfy the [updater contract](UNIFIED_CLI.md#desktop-updates).
 
 Staging produces release-ready files for review and expires after 30 days.
-For a stable GitHub Release, use a `vX.Y.Z` tag at the recorded commit and
-attach the raw wheel, platform packages, setup archive and manifest files.
-Publication is an explicit maintainer action. The development bridge packages
-require the documented host runtimes and have no platform signing or
-notarization.
+Use tag `vX.Y.ZrcN` for a prerelease and `vX.Y.Z` for a stable release, at
+the commit in the manifest. Attach the raw wheel, platform packages, setup
+archive and manifest files. Mark a candidate as a prerelease so it appears
+only on the opt-in candidate update channel. Publication is an explicit
+maintainer action. The development bridge packages require the documented
+host runtimes and have no platform signing or notarization.

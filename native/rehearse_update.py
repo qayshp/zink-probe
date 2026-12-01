@@ -22,7 +22,7 @@ def install(path):
     url = f"{updates._RELEASES}/download/{tag}/{path.name}"
     release = {
         "draft": False,
-        "prerelease": False,
+        "prerelease": "rc" in version,
         "tag_name": tag,
         "assets": [
             {
@@ -36,14 +36,20 @@ def install(path):
     }
 
     def response(request_url, hosts, *, accept):
-        if request_url == updates._LATEST:
+        if request_url == updates._LATEST and not release["prerelease"]:
             return io.BytesIO(json.dumps(release).encode())
+        if release["prerelease"] and request_url.partition("?")[
+            0
+        ] == updates._LATEST.removesuffix("/latest"):
+            return io.BytesIO(json.dumps([release]).encode())
         if request_url == url:
             return io.BytesIO(payload)
         raise AssertionError(f"Unexpected release URL {request_url}")
 
     updates._open = response
     sys.argv = ["zink", "update", "install"]
+    if release["prerelease"]:
+        sys.argv.extend(["--channel", "candidate"])
     runpy.run_module("zink_probe.unified_cli", run_name="__main__", alter_sys=True)
 
 

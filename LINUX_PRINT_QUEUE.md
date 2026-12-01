@@ -160,6 +160,12 @@ The failed two-page job's first decoded raster remains under `incoming` for
 diagnosis. No engine journal or protocol frame log was created. Do not turn a
 capture directory into a live configuration or replay its existing files.
 
+## Keep the bridge current
+
+The optional [systemd user timer](POSIX_PRINT_QUEUE.md#stage-native-bridge-updates-automatically)
+can stage verified Linux bridge archives. It uses the same distribution and
+CPU detection as the CLI updater, including Debian 12 ARM64.
+
 ## Service management and remaining work
 
 ```sh

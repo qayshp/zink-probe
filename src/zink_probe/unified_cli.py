@@ -435,11 +435,12 @@ def _error(exc):
 
 def main(argv=None):
     args = parser().parse_args(argv)
-    if args.command == "prepare":
-        return prepare_cli.run(args)
     output = {"command": args.command}
     try:
-        code = _execute(args, output)
+        with update_cli.command_guard(args):
+            if args.command == "prepare":
+                return prepare_cli.run(args)
+            code = _execute(args, output)
     except (Exception, KeyboardInterrupt) as exc:
         output["error"] = _error(exc)
         state = (output.get("record") or {}).get("state")

@@ -29,13 +29,16 @@ From the source checkout or staged setup archive, run
 `python3 native/desktop_preflight.py` (Windows `py -3 native/desktop_preflight.py`)
 before installing. See [Downloads and setup checks](DOWNLOADS.md).
 
-Open a successful run of the
+Start with the [GitHub Releases page](https://github.com/qayshp/zink-probe/releases)
+when a release or release candidate is available. Download its portable wheel
+and the matching setup bundle if you want a Print-dialog queue. For an
+unreleased development build, open a successful run of the
 [Portable core workflow](https://github.com/qayshp/zink-probe/actions/workflows/ci.yml),
 download the wheel artifact for your platform, and extract the outer ZIP.
 GitHub requires sign-in for Actions downloads; these artifacts expire after 14
 days. [GitHub's artifact download instructions](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/download-workflow-artifacts)
-The project has no stable GitHub Release at the time of this review. If the
-build has expired, use the [source installation](UNIFIED_CLI.md#install).
+If a development build has expired, use the
+[source installation](UNIFIED_CLI.md#install).
 
 | Platform | Wheel artifact |
 | --- | --- |
@@ -55,7 +58,7 @@ actual name if the version differs from the examples.
 python3 --version
 python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install "./zink_probe-0.1.0-py3-none-any.whl[images,macos]"
+python -m pip install "./zink_probe-0.1.0rc1-py3-none-any.whl[images,macos]"
 zink --help
 ```
 
@@ -65,7 +68,7 @@ zink --help
 python3 --version
 python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install "./zink_probe-0.1.0-py3-none-any.whl[images,linux]"
+python -m pip install "./zink_probe-0.1.0rc1-py3-none-any.whl[images,linux]"
 zink --help
 ```
 
@@ -78,7 +81,7 @@ existing pairing. See [Linux requirements](LINUX_ADAPTER.md).
 ```powershell
 py -3 --version
 py -3 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install ".\zink_probe-0.1.0-py3-none-any.whl[images]"
+.\.venv\Scripts\python.exe -m pip install ".\zink_probe-0.1.0rc1-py3-none-any.whl[images]"
 .\.venv\Scripts\zink.exe --help
 ```
 

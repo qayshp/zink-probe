@@ -121,6 +121,15 @@ def install(binary, python, root, layout, port, unit_directory):
     )
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", port))
+    subprocess.run(
+        [
+            str(python.absolute()),
+            "-I",
+            str(Path(__file__).with_name("schedule_queue_updates.py").resolve()),
+            "reserve-worker",
+        ],
+        check=True,
+    )
     old_umask = os.umask(0o077)
     try:
         root.mkdir(parents=True)

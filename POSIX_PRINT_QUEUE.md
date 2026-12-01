@@ -51,6 +51,33 @@ The archive is a development build with the executable, build metadata and
 license notices. The [offline checks](#offline-validation) also require the
 repository scripts and Python image worker.
 
+## Stage native bridge updates automatically
+
+Automatic downloads are opt-in. From the source or extracted desktop setup
+archive, use a virtual environment containing the current zink-probe wheel.
+On macOS the schedule is a per-user LaunchAgent and runs while you are logged
+in. On Linux it uses a systemd user timer.
+
+```sh
+.venv/bin/python native/schedule_queue_updates.py enable --channel candidate
+.venv/bin/python native/schedule_queue_updates.py status
+.venv/bin/python native/schedule_queue_updates.py run
+```
+
+The candidate channel includes prereleases. Omit `--channel candidate` to
+use the stable channel. Pass `--installed-version` if you know the version
+of your installed bridge. The schedule checks daily. The optional `run`
+checks once immediately.
+
+The script verifies the published digest and saves the compressed archive under
+the reported data directory’s `staged/<version>` folder. The `status` output
+shows the last queue check and any staged download. Apply the runtime change
+with the queue idle. Use `disable` to remove the update schedule while
+preserving the staged archives.
+
+For automatic installation of the standalone CLI itself, use a separate
+virtual environment and the [desktop CLI update instructions](DOWNLOADS.md).
+
 ## Build in a private directory
 
 Run these commands from the project checkout. Use Python 3.11+, a C compiler,

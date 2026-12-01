@@ -43,7 +43,7 @@ Pillow to decode-check JPEGs; read-only status does not need Pillow.
 | `status --profile FILE` | Identity, firmware, battery, status, queue, config and counters | Read-only |
 | `submit JOB --profile FILE --journal FILE` | Preflight, allocate, upload and observe this one job | **Prints for a real plan** |
 | `reconcile JOB --profile FILE --journal FILE` | Observe an already attempted job without resending | Read-only |
-| `update check`, `update download DIR`, `update install` | Check stable releases, download a verified file or update the CLI virtual environment | None |
+| `update check`, `update download DIR`, `update install` | Check for a release, download a verified file or update the CLI virtual environment | None |
 
 Status and reconciliation enforce the diagnostic request allowlist before I/O.
 Status defaults to one fresh connection; `--sessions 2` or `3` adds checks with
@@ -178,22 +178,53 @@ after established protocol completion.
 
 ## Desktop updates
 
-Update commands contact the public GitHub Releases API on demand. The check
-reports the current CLI version, the latest stable version, and whether a
-matching bundle is available. The download verifies the asset's size and
-SHA-256 against the release metadata before saving it. The destination must
-already exist. [GitHub release asset metadata](https://docs.github.com/en/rest/releases/assets)
+Update commands contact the public GitHub Releases API. The check reports the
+current CLI version and whether a newer matching asset is available. The
+download verifies the asset size and SHA-256 from GitHub before saving it.
+The destination must already exist. [GitHub release asset metadata](https://docs.github.com/en/rest/releases/assets)
 
 ```sh
 zink update check
 zink update download .
-python -m zink_probe.unified_cli update install
+python -m zink_probe.unified_cli update install --channel candidate
 ```
 
+The default channel accepts stable releases. Add `--channel candidate` to
+check, download, or install a release candidate. The candidate channel also
+offers newer stable releases. An installed version is never downgraded.
 Run the install command from the CLI's activated virtual environment. The
 explicit install uses the verified wheel and the environment's current
 dependencies. On Windows, use the `python -m` invocation so the running
 `zink.exe` launcher does not hold the file that pip needs to replace.
+
+### Automatic updates for a standalone CLI
+
+From a standalone CLI virtual environment, opt in and then set up the per-user
+schedule. Run these commands from the source checkout or extracted desktop
+setup bundle.
+
+```sh
+python -m zink_probe.unified_cli update auto enable --channel candidate
+python native/schedule_queue_updates.py enable --target cli
+python -m zink_probe.unified_cli update auto status
+```
+
+Select `--channel stable` for stable releases only. Each desktop account can
+set up one standalone CLI schedule. The scheduled task runs
+the same digest-verified installer at most once per day and skips when the
+environment is in use. Use a dedicated CLI environment. For a Print-dialog
+queue, use the native package scheduler below. System, editable, and
+queue-managed installs use their own installation path.
+
+To stop automatic CLI updates, run `python -m zink_probe.unified_cli update
+auto disable` and `python native/schedule_queue_updates.py disable --target cli`.
+
+### Automatic downloads for Print-dialog queues
+
+Use `python native/schedule_queue_updates.py enable --channel candidate`
+from a standalone, installed CLI environment to stage a matching native queue
+package. This downloads it to a separate directory for later maintenance.
+Apply a native update during an idle window using the appropriate queue guide.
 
 To download the native IPP bridge for the current macOS, Linux, or Windows host,
 use `zink update download . --target queue`. Add `--installed-version X.Y.Z`
@@ -202,17 +233,10 @@ archive for inspection and an idle maintenance window. Queue registration,
 services, and saved jobs are untouched by the update command. See the
 [macOS/Linux queue guide](POSIX_PRINT_QUEUE.md) and [Windows queue guide](WINDOWS_PRINT_QUEUE.md).
 
-Workflow artifacts are build snapshots. The stable updater uses an explicitly
-published GitHub Release with a `vX.Y.Z` tag matching the Python package
-version. For a release, attach one raw
-`zink_probe-X.Y.Z-py3-none-any.whl` and the native package files from
-successful workflows on the same commit. The native assets are named
-`zink-ipp-macos-arm64.tar.gz`, `zink-ipp-macos-x64.tar.gz`,
-`zink-ipp-linux-x64.tar.gz`, `zink-ipp-linux-arm64.tar.gz`,
-`zink-ipp-debian12-arm64.tar.gz`, and `zink-ipp-windows-x64.zip`.
 The updater selects the Debian 12 archive on matching Linux ARM64 hosts.
-It reports `no_release` until a stable release is published. See
-[the version staging procedure](DOWNLOADS.md#stage-a-version-as-a-maintainer).
+It reports `no_release` when your channel has no published release.
+See [the version staging procedure](DOWNLOADS.md#stage-a-version-as-a-maintainer)
+for tag and asset names.
 
 ## Output and privacy
 

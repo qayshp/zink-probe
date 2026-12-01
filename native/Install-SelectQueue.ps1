@@ -222,6 +222,8 @@ try {
         if ($LASTEXITCODE) { throw 'Python could not create the private virtual environment.' }
         & $venvPython -m pip install "$($files.Wheel)[images]" | Out-Host
         if ($LASTEXITCODE) { throw 'Python dependencies could not install. Check the configured package index and try setup again.' }
+        & $venvPython -I (Join-Path $PSScriptRoot 'schedule_queue_updates.py') reserve-worker
+        if ($LASTEXITCODE) { throw 'Could not reserve the private print worker environment.' }
         foreach ($directoryName in @('incoming','jobs','spool')) {
             New-Item -ItemType Directory -Path (Join-Path $layout.data $directoryName) -Force | Out-Null
         }

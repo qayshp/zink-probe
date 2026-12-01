@@ -12,6 +12,7 @@ from email.parser import BytesParser
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+VERSION = r"(?:0|[1-9][0-9]{0,8})(?:\.(?:0|[1-9][0-9]{0,8})){2}(?:rc[1-9][0-9]{0,8})?"
 NATIVE = {
     "zink-ipp-macos-arm64.tar.gz": "macOS 26 / Apple Silicon",
     "zink-ipp-macos-x64.tar.gz": "macOS 26 / Intel",
@@ -46,8 +47,8 @@ def stage(inputs, target, commit, portable_run, native_run):
     with (ROOT / "pyproject.toml").open("rb") as file:
         project = tomllib.load(file)["project"]
     version = project["version"]
-    if not re.fullmatch(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)", version):
-        raise ValueError("The project needs a stable MAJOR.MINOR.PATCH version.")
+    if not re.fullmatch(VERSION, version):
+        raise ValueError("Use MAJOR.MINOR.PATCH or MAJOR.MINOR.PATCHrcN.")
     wheel = f"zink_probe-{version}-py3-none-any.whl"
     platforms = {wheel: "macOS, Linux and Windows / Python 3.11+", **NATIVE}
     artifacts = {name: only_file(inputs, name) for name in platforms}
@@ -81,6 +82,7 @@ def stage(inputs, target, commit, portable_run, native_run):
             "native/desktop_preflight.py",
             "native/install_macos_capture.py",
             "native/install_linux_capture.py",
+            "native/schedule_queue_updates.py",
             "native/smoke.py",
             "native/cancel_smoke.py",
             "native/validate_linux_capture.py",
@@ -107,6 +109,7 @@ def stage(inputs, target, commit, portable_run, native_run):
             {
                 "version": version,
                 "tag": f"v{version}",
+                "prerelease": "rc" in version,
                 "commit": commit,
                 "requires_python": project["requires-python"],
                 "wheel_dependencies": requirements,

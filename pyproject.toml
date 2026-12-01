@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "zink-probe"
-version = "0.1.0"
+version = "0.1.0rc1"
 description = "HP Sprocket Select diagnostics and portable single-job protocol engine"
 requires-python = ">=3.11"
 dependencies = []

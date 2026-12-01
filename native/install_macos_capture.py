@@ -213,6 +213,12 @@ def install(capture):
     command(str(capture.python), "-c", "import PIL, zink_probe.ipp_worker")
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", capture.port))
+    command(
+        str(capture.python),
+        "-I",
+        str(Path(__file__).with_name("schedule_queue_updates.py").resolve()),
+        "reserve-worker",
+    )
     original_umask = os.umask(0o077)
     registration_attempted = False
     try:

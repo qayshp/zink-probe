@@ -56,6 +56,12 @@ removed after testing. The graphical Preview dialog, login startup and
 spooler status for rejected or interrupted jobs still need validation. See
 the [Linux status notes](LINUX_PRINT_QUEUE.md#important-status-limitation-before-live-linux-printing).
 
+## Keep the bridge current
+
+Use the optional per-user [automatic download schedule](POSIX_PRINT_QUEUE.md#stage-native-bridge-updates-automatically)
+to stage verified bridge archives. Apply a staged archive separately, with
+the queue idle, so the LaunchAgent continues to use the intended runtime.
+
 ## Remove the queue or inspect a setup problem
 
 Use the same binary, layout, port and data-path arguments with `remove` when
