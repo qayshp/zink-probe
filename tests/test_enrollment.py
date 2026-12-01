@@ -3,7 +3,6 @@
 import asyncio
 import json
 import stat
-import subprocess
 import sys
 
 import pytest
@@ -13,7 +12,7 @@ from zink_probe import unified_cli as cli
 from zink_probe.jobs import enrollment, linux
 from zink_probe.jobs.backends import SimulatedStream
 from zink_probe.jobs.printer_profile import PrinterProfile, load_profile, save_profile
-from zink_probe.jobs.windows_native import paired_devices
+from zink_probe.jobs.windows_native import _function, paired_devices
 
 DEVICE_ID = "ab" * 16
 
@@ -224,6 +223,62 @@ def test_enrollment_is_bounded_read_only_and_redacts_identity(
         )
 
 
+def windows_dacl(path):
+    import ctypes as C
+    from ctypes import wintypes as W
+
+    dacl_information = 4
+    file_object = 1
+    pointer = C.c_void_p
+    pointer_out = C.POINTER(pointer)
+    advapi = C.WinDLL("advapi32.dll", use_last_error=True, winmode=0x800)
+    kernel = C.WinDLL("kernel32.dll", use_last_error=True, winmode=0x800)
+    read_descriptor = _function(
+        advapi,
+        "GetNamedSecurityInfoW",
+        W.DWORD,
+        W.LPCWSTR,
+        W.DWORD,
+        W.DWORD,
+        pointer_out,
+        pointer_out,
+        pointer_out,
+        pointer_out,
+        pointer_out,
+    )
+    to_sddl = _function(
+        advapi,
+        "ConvertSecurityDescriptorToStringSecurityDescriptorW",
+        W.BOOL,
+        pointer,
+        W.DWORD,
+        W.DWORD,
+        pointer_out,
+        W.LPDWORD,
+    )
+    free = _function(kernel, "LocalFree", pointer, pointer)
+    descriptor, sddl = pointer(), pointer()
+    error = read_descriptor(
+        str(path),
+        file_object,
+        dacl_information,
+        None,
+        None,
+        None,
+        None,
+        C.byref(descriptor),
+    )
+    if error:
+        raise C.WinError(error)
+    try:
+        if not to_sddl(descriptor, 1, dacl_information, C.byref(sddl), None):
+            raise C.WinError(C.get_last_error())
+        return C.wstring_at(sddl)
+    finally:
+        free(sddl)
+        free(descriptor)
+
+
 def test_profile_is_private_and_never_overwrites(tmp_path):
     path = tmp_path / "device.json"
     profile = PrinterProfile("windows", ADDRESS, DEVICE_ID, LOCAL)
@@ -238,26 +293,19 @@ def test_profile_is_private_and_never_overwrites(tmp_path):
         "device_id": DEVICE_ID,
     }
     if sys.platform == "win32":
-        reply = subprocess.run(
-            [
-                "powershell.exe",
-                "-NoProfile",
-                "-Command",
-                "$acl = Get-Acl -LiteralPath 'device.json'; "
-                "$acl.AreAccessRulesProtected; "
-                "$acl.GetAccessRules($true,$true,[System.Security.Principal.SecurityIdentifier]) "
-                "| ForEach-Object { $_.IdentityReference.Value }",
-            ],
-            cwd=tmp_path,
-            capture_output=True,
-            text=True,
-            check=True,
-        )
-        assert set(reply.stdout.strip().lower().splitlines()) == {
-            "true",
-            "s-1-3-4",
-            "s-1-5-18",
-        }
+        sddl = windows_dacl(path).upper()
+        header, *entries = sddl.split("(")
+        assert header.startswith("D:") and "P" in header, sddl
+        sid_aliases = {"S-1-3-4": "OW", "S-1-5-18": "SY"}
+        trustees = []
+        for entry in entries:
+            kind, flags, rights, object_guid, inherited_guid, sid = entry.removesuffix(
+                ")"
+            ).split(";")
+            assert (kind, flags, object_guid, inherited_guid) == ("A", "", "", ""), sddl
+            assert rights in {"FA", "0X1F01FF"}, sddl
+            trustees.append(sid_aliases.get(sid, sid))
+        assert sorted(trustees) == ["OW", "SY"], sddl
     else:
         assert stat.S_IMODE(path.stat().st_mode) == 0o600
     with pytest.raises(FileExistsError):

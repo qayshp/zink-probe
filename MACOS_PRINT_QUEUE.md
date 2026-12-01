@@ -48,10 +48,13 @@ files belong to your Mac account.
    that `result.json` reports `captured` and `bluetooth_opened: false`.
    The safe-area overlay is for viewing. The encoded image is `image.jpg`.
 
-Use the job receipt to check the result. The bridge has loopback capture
-evidence, while macOS Preview and system-spooler status still need a
-compatibility pass. See the [Linux status notes](LINUX_PRINT_QUEUE.md#important-status-limitation-before-live-linux-printing)
-for why a system queue alone does not establish a successful capture.
+Use the job receipt to check the result. Both layouts completed one-page
+captures through temporary queues using the macOS system spooler and `lp`.
+An idle LaunchAgent restart reopened the Borderless listener while retaining
+the capture files byte-for-byte. The temporary queues and agents were
+removed after testing. The graphical Preview dialog, login startup and
+spooler status for rejected or interrupted jobs still need validation. See
+the [Linux status notes](LINUX_PRINT_QUEUE.md#important-status-limitation-before-live-linux-printing).
 
 ## Remove the queue or inspect a setup problem
 
