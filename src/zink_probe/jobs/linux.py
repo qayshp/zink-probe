@@ -135,6 +135,46 @@ async def inspect_bluez(address, adapter):
     return select_device(await managed_objects(), address, adapter)
 
 
+def paired_devices(objects, adapter=None):
+    """List cached paired public-address devices on powered BlueZ adapters."""
+    if adapter is not None:
+        adapter_name(adapter)
+    powered = {
+        path: path.rsplit("/", 1)[-1]
+        for path, interfaces in objects.items()
+        if re.fullmatch(r"/org/bluez/hci[0-9]+", path)
+        and (adapter is None or path == f"/org/bluez/{adapter}")
+        and interfaces.get("org.bluez.Adapter1", {}).get("Powered") is True
+    }
+    if not powered:
+        raise ConnectionError(
+            "No powered Linux Bluetooth adapter matches; check BlueZ and rfkill"
+        )
+    devices = []
+    for interfaces in objects.values():
+        device = interfaces.get("org.bluez.Device1", {})
+        if (
+            device.get("Adapter") not in powered
+            or device.get("Paired") is not True
+            or device.get("Blocked") is not False
+            or device.get("AddressType") != "public"
+        ):
+            continue
+        try:
+            address = normalize_address(device.get("Address"))
+        except ValueError:
+            continue
+        devices.append(
+            {
+                "name": device.get("Alias") or device.get("Name") or "",
+                "reported_name": device.get("Name") or "",
+                "address": address,
+                "adapter": powered[device["Adapter"]],
+            }
+        )
+    return devices
+
+
 def _new_socket():
     if sys.platform != "linux":
         raise RuntimeError("The Linux RFCOMM socket adapter requires Linux")

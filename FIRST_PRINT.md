@@ -8,7 +8,7 @@ Choose your platform, check the printer, and preview one photo before sending it
 | Platform | Start here | Evidence to date |
 | --- | --- | --- |
 | **Windows** | [Install a capture queue, then activate File → Print](WINDOWS_PRINT_QUEUE.md#installation-and-capture-first-validation) | A photo printed from the Windows dialog using the live Borderless queue. The Preserve edges queue was exercised in capture mode. |
-| **macOS** | [Use the desktop CLI](#use-the-cli-on-macos-or-linux) | The current CLI adapter passed read-only printer checks and simulation. Earlier calibration sheets used separate tools. A native Print-dialog installer is planned. |
+| **macOS** | [Use the desktop CLI](#use-the-cli-on-macos-or-linux) or [set up a capture-only Print-dialog queue](MACOS_PRINT_QUEUE.md) | The CLI adapter passed read-only printer checks and simulation. Earlier calibration sheets used separate tools. |
 | **Linux** | [Use the desktop CLI](#use-the-cli-on-macos-or-linux) or [set up a capture-only CUPS queue](LINUX_PRINT_QUEUE.md) | The adapter passed read-only checks, with later connection timeouts on the same test host. The CUPS queue saved files locally. A physical print through either Linux path is unverified. |
 | **iPhone** | [Build and sign Select Probe, then share one image from Photos](ios/README.md#print-one-photo-from-photos) | A user reported a physical print with the development-signed External Accessory app. The separate [BLE Pilot](ios/BLEOnlyProbe/README.md#one-sheet-ble-pilot) has passed phone-to-printer readiness checks and simulated prints. A physical BLE print is unverified. |
 
@@ -110,8 +110,28 @@ address required for printing is the printer's **Classic Bluetooth MAC**
 protocol device ID**. These are separate from the operating system's BLE
 identifier. Keep both values private.
 
-On a Mac with the macOS extra installed, run `zink-probe probe`. It reads identity
-over BLE and then checks RFCOMM. Use `rfcomm.identity.bluetooth_mac` and
+**Windows and Linux.** List the paired candidates, then replace `PRINTER_MAC`
+with the Classic address of the one you want. The output directory must already
+exist and `select-printer.json` must be a new file.
+
+```sh
+zink enroll --list
+zink enroll --address PRINTER_MAC --output select-printer.json
+```
+
+Enrollment opens a read-only connection to the selected device and verifies
+its model and identity. The resulting private profile also works as
+`-DeviceConfig` for the Windows queue installer. If several different devices
+look alike, identify the intended one in Bluetooth settings before selecting
+it. If the same address appears on multiple radios, add `--adapter hciN` on
+Linux or `--adapter RADIO_MAC` on Windows using the adapter in the listing.
+If the list is empty, confirm the OS pairing and the computer's Bluetooth
+power. For a renamed Select missing from the list, enter the Classic address
+from your operating system's Bluetooth tools. See the
+[enrollment reference](UNIFIED_CLI.md#enroll-a-select-on-windows-or-linux).
+
+**macOS.** With the macOS extra installed, run `zink-probe probe`.
+It reads identity over BLE and then checks RFCOMM. Use `rfcomm.identity.bluetooth_mac` and
 `rfcomm.identity.device_id` from a successful result for the exact printer you're
 setting up. If more than one Select is nearby, use `zink-probe discover` and
 `zink-probe probe --ble-id UUID` to select the intended advertisement. The UUID
@@ -120,32 +140,27 @@ terminal or Python in **System Settings → Privacy & Security → Bluetooth**.
 If the probe cannot connect, wake the printer
 and close another app's active printer session before retrying the read.
 
-The included hardware discovery tool currently runs on macOS. On Windows
-or Linux you can reuse a trusted private identity record for the same Select
-and verify it locally. If you have neither that record nor a Mac to read it,
-stop at simulation or capture. The live workflow requires both values.
-
 ## Use the CLI on macOS or Linux
 
-With the Select paired and awake, replace `PRINTER_MAC` and `DEVICE_ID` in
-the following commands. The same CLI route also works on Windows with an
-existing pairing and a known identity.
+The following commands work on Windows and Linux with the enrollment profile.
+For macOS, use `--address PRINTER_MAC --device-id DEVICE_ID` for `status`
+and `--device-id DEVICE_ID` for `plan` in place of `--profile`.
 
 ```sh
-zink status --address PRINTER_MAC --device-id DEVICE_ID
-zink plan preview photo-job --device-id DEVICE_ID --copies 1
+zink status --profile select-printer.json
+zink plan preview photo-job --profile select-printer.json --copies 1
 zink show photo-job
 ```
 
 Check for `identity_matched: true`, `print_status: idle`, `queue_status: empty`,
 no system flags, and at least 30% battery. Submission checks readiness again
 before it starts the job.
-Planning creates a **new, real job** from the prepared photo. A simulated plan
-can never be turned into a real job. The next command sends one print to the
-printer:
+Planning creates a **new, real job** from the prepared photo. The next command
+sends one print to the printer. On macOS, use `--address PRINTER_MAC` in place
+of `--profile` for both `submit` and `reconcile`.
 
 ```sh
-zink submit photo-job --address PRINTER_MAC --journal select-jobs.sqlite
+zink submit photo-job --profile select-printer.json --journal select-jobs.sqlite
 ```
 
 Use the same journal for subsequent prints on this host. A completed status
@@ -155,7 +170,7 @@ result without sending the photo again:
 
 ```sh
 zink show photo-job --journal select-jobs.sqlite
-zink reconcile photo-job --address PRINTER_MAC --journal select-jobs.sqlite
+zink reconcile photo-job --profile select-printer.json --journal select-jobs.sqlite
 ```
 
 For connection options, output, and error recovery, see the

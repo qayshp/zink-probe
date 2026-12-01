@@ -17,14 +17,16 @@ user-confirmed sheet. Physical fault and cancellation cases remain untested.
 Use 64-bit desktop Windows Python 3.11+ (x64 or ARM64), a working Classic
 Bluetooth radio, and an already paired Select. Install the downloaded wheel
 from the Portable core workflow into a project virtual environment. Replace
-the sample wheel path and printer identifiers with your own. If you already
+the sample wheel path and paired printer address with your own. If you already
 installed the capture queue, you can use its Python environment instead.
 [Windows package downloads and setup](WINDOWS_PRINT_QUEUE.md#1-download-the-three-pieces)
 
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install 'C:\path\to\zink_probe-0.1.0-py3-none-any.whl'
-.\.venv\Scripts\zink-windows-check.exe --address AA:BB:CC:DD:EE:FF --device-id YOUR_32_HEX_DIGIT_DEVICE_ID
+.\.venv\Scripts\zink.exe enroll --list
+.\.venv\Scripts\zink.exe enroll --address AA:BB:CC:DD:EE:FF --output select-printer.json
+.\.venv\Scripts\zink.exe status --profile select-printer.json
 ```
 
 No optional Python package, vendor SDK, PyBluez build, virtual COM port or
@@ -32,22 +34,28 @@ administrator account is needed by the adapter. The implementation uses the
 Windows system Bluetooth/Winsock DLLs and Python's socket module. The optional
 `.[images]` and `.[dev]` extras are needed only for image preparation and testing.
 
-Use the **Classic address reported by the printer protocol** and its trusted
-fixed 16-byte protocol device ID. The command verifies the supplied identity
-and Select model after connecting. Follow the enrollment steps for obtaining
-the two values before running the check. [Printer identity steps](WINDOWS_PRINT_QUEUE.md#4-pair-and-verify-the-printer-before-enabling-live)
+Enrollment opens one read-only connection to the selected pairing and checks
+the Select model, Classic address and 16-byte protocol device ID. The private
+profile works with the CLI and as `-DeviceConfig` for the Windows queue
+installer. Status verifies the stored identity and model again after connecting.
+
+For manual diagnostics with a trusted address and protocol device ID, run
+`zink-windows-check --address PRINTER_MAC --device-id PROTOCOL_DEVICE_ID`.
 
 `--adapter` accepts a local radio MAC and is required if the target is paired
 on multiple radios.
 
-The default is two fresh read-only connections, separated by two seconds.
+The dedicated `zink-windows-check` command defaults to two fresh read-only
+connections, separated by two seconds.
 `--sessions 1` or `3` is also supported. A failure stops the sequence; it does
 not trigger a reconnect/retry. `--timeout` defaults to 15 seconds for individual
 I/O/requests, and `--session-timeout` defaults to 90 seconds per inspection.
 
 ## Preflight and evidence boundaries
 
-The adapter enumerates local radios and queries the exact device's cached
+Enrollment listing uses `BluetoothFindFirstDevice` with authenticated devices
+enabled and inquiry disabled. The adapter opens an exact selected address only
+after enumerating local radios and querying the exact device's cached
 information with `BluetoothGetDeviceInfo`. It requires `fAuthenticated=true`.
 It does not initiate inquiry, pairing, authentication UI, power changes, trust
 changes, removal of bonds, or a device-wide disconnect. An earlier pairing is
@@ -141,5 +149,6 @@ for current hardware and CI evidence.
 Primary interfaces: [Microsoft Bluetooth Winsock overview](https://learn.microsoft.com/en-us/windows/win32/bluetooth/bluetooth-programming-with-windows-sockets),
 [SOCKADDR_BTH](https://learn.microsoft.com/en-us/windows/win32/api/ws2bth/ns-ws2bth-sockaddr_bth),
 [SDK structure packing/constants](https://github.com/microsoft/win32metadata/blob/main/generation/WinSDK/RecompiledIdlHeaders/um/ws2bth.h),
+[cached Classic device search parameters](https://learn.microsoft.com/en-us/windows/win32/api/bluetoothapis/ns-bluetoothapis-bluetooth_device_search_params),
 [cached device information](https://learn.microsoft.com/en-us/windows/win32/api/bluetoothapis/nf-bluetoothapis-bluetoothgetdeviceinfo),
 and [Winsock select semantics](https://learn.microsoft.com/en-us/windows/win32/api/winsock2/nf-winsock2-select).

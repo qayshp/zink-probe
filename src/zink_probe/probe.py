@@ -13,7 +13,7 @@ from .protocol import (
 )
 
 
-async def negotiate(connection, transport, trace):
+async def negotiate(connection, transport, trace=None):
     request = b"\x0a\x01\x00" if transport == "ble" else b"\x0a\x02"
     reply = await connection.exchange(request)
     check_response(request, reply)
@@ -21,7 +21,8 @@ async def negotiate(connection, transport, trace):
     reply = await connection.exchange(request)
     # Known Sprocket 200 firmware quirk; log as observation, not proof of Select behavior.
     if reply[:2] == b"\x01\x24" and len(reply) == 3:
-        trace.event("negotiation_rejected", transport=transport, hex=reply.hex())
+        if trace is not None:
+            trace.event("negotiation_rejected", transport=transport, hex=reply.hex())
         return {"connection_setup": "rejected", "raw": reply.hex()}
     check_response(request, reply)
     if len(reply) < 4:

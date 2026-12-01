@@ -12,6 +12,7 @@ import pytest
 from zink_probe import unified_cli as cli
 from zink_probe.jobs import JobJournal, backends
 from zink_probe.jobs.backends import SimulatedStream
+from zink_probe.jobs.printer_profile import PrinterProfile, save_profile
 from zink_probe.jobs.saved_plan import canonical, create_plan, digest, load_plan
 from zink_probe.jobs.simulator import DEVICE_ID
 from zink_probe.protocol import ProtocolError, validate_request
@@ -54,6 +55,74 @@ def invoke(capsys, *args):
 
 def forbidden(*args, **kwargs):
     raise AssertionError("No transport should be constructed")
+
+
+def test_profile_binds_offline_plan_and_protects_live_paths(
+    bundle, tmp_path, monkeypatch, capsys
+):
+    profile = tmp_path / "select.json"
+    wrong_profile = tmp_path / "wrong.json"
+    address = "AA:BB:CC:DD:EE:FF"
+    identity = "ab" * 16
+    save_profile(profile, PrinterProfile("linux", address, identity, "hci0"))
+    save_profile(wrong_profile, PrinterProfile("linux", address, "cd" * 16, "hci0"))
+    plan = tmp_path / "job"
+    journal = tmp_path / "job.sqlite"
+    monkeypatch.setattr(cli, "stream_factory", forbidden)
+    code, planned = invoke(
+        capsys,
+        "plan",
+        bundle,
+        plan,
+        "--profile",
+        profile,
+        "--allow-alternative-sampling",
+    )
+    assert code == 0 and planned["offline"]
+    assert load_plan(plan)[0]["device_id"] == identity
+    assert identity not in json.dumps(planned)
+
+    code, reply = invoke(
+        capsys, "submit", plan, "--profile", wrong_profile, "--journal", journal
+    )
+    assert code == 1 and "identity does not match" in reply["error"]
+    assert not journal.exists()
+    code, reply = invoke(
+        capsys, "status", "--profile", profile, "--transport", "simulated"
+    )
+    assert code == 1 and "no real printer profile" in reply["error"]
+    code, reply = invoke(capsys, "status", "--profile", profile, "--adapter", "hci1")
+    assert code == 1 and "cannot override" in reply["error"]
+
+    monkeypatch.setattr(
+        cli, "resolve_transport", lambda transport, simulated=False: transport
+    )
+    printers = []
+
+    def factory(transport, adapter):
+        assert (transport, adapter) == ("linux", "hci0")
+
+        def connect(target, **kwargs):
+            assert target == address
+            printer = SimulatedStream(**kwargs)
+            printer.device_id = identity
+            printers.append(printer)
+            return printer
+
+        return connect
+
+    monkeypatch.setattr(cli, "stream_factory", factory)
+    code, reply = invoke(
+        capsys, "status", "--profile", profile, "--log", tmp_path / "status.jsonl"
+    )
+    assert code == 0 and reply["sessions"][0]["identity_matched"]
+    assert not printers[0].mutations
+    # A generated profile is only an expectation. A fresh live identity still has to match it.
+    code, reply = invoke(
+        capsys, "status", "--profile", wrong_profile, "--log", tmp_path / "wrong.jsonl"
+    )
+    assert code == 1 and "Wrong physical device identity" in reply["error"]
+    assert not printers[1].mutations
 
 
 @pytest.mark.parametrize("layout", ["fit", "fill", "preserve-edges"])

@@ -1,8 +1,8 @@
 # Linux Bluetooth adapter
 
 `LinuxRfcommStream` connects the portable engine to an HP Sprocket Select
-through Classic Bluetooth RFCOMM. Begin with `zink-linux-check` for read-only
-inspection. A successful check establishes the connection and the printer's
+through Classic Bluetooth RFCOMM. Begin with `zink enroll` to verify and save
+the selected printer. A successful `zink status` verifies the connection and the printer's
 identity. The [unified CLI](UNIFIED_CLI.md#real-job-workflow) provides direct
 submission separately. Two historical Linux checks passed, and a later
 unified CLI check timed out before exchanging protocol frames. Physical
@@ -28,35 +28,35 @@ Run the install command from the checkout, or install the downloaded
 `.whl[linux]` in that environment. Use `[images,linux]` if you also want to
 prepare photos or use the unified CLI to submit them.
 
-You need the Select's **Classic MAC** and **32-hex protocol device ID**.
-Use a trusted record for this same printer or run the
-[read-only macOS probe](README.md#discover-and-probe) on a Mac. In the probe's
-successful JSON result, use `rfcomm.identity.bluetooth_mac` and
-`rfcomm.identity.device_id`. The
-initial discovery probe is macOS-only, so a Linux-only first-time user without
-these values can run offline image preparation and simulation while they arrange
-access to a Mac. Keep the two identifiers and raw logs private.
-
-Wake the Select and pair that Classic address in your Linux Bluetooth manager.
-If an unpaired entry disappears before pairing completes, keep discovery open
-while pairing. Then replace both placeholders and run a single read-only check.
+Wake the Select and pair it in your Linux Bluetooth manager. If an unpaired
+entry disappears before pairing completes, keep discovery open while pairing.
+List the paired candidates, then select the intended device explicitly by
+its Classic address. All three commands are read-only with respect to the printer.
 
 ```sh
-.venv/bin/zink-linux-check --address PRINTER_MAC --device-id PROTOCOL_DEVICE_ID --sessions 1
+.venv/bin/zink enroll --list
+.venv/bin/zink enroll --address PRINTER_MAC --output select-printer.json
+.venv/bin/zink status --profile select-printer.json
 ```
 
 If BlueZ knows the printer on multiple controllers, add `--adapter hciN`
-with the controller where you paired it. The command verifies the Select model
-and protocol ID before reading capabilities, configuration and status.
+with the controller where you paired it. Enrollment verifies the Select model,
+Classic address and canonical protocol identity before saving the new local
+profile. Status rechecks the model and ID before reading capabilities,
+configuration and status. Keep the profile and raw logs private.
 
-The default is two fresh connections with a two-second gap. `--sessions 1` or `3`
+For manual diagnostics with a trusted address and protocol device ID, run
+`zink-linux-check --address PRINTER_MAC --device-id PROTOCOL_DEVICE_ID --sessions 1`.
+
+The dedicated `zink-linux-check` command defaults to two fresh connections
+with a two-second gap. `--sessions 1` or `3`
 is also supported. A connection failure ends the sequence; the gap is not an
 automatic retry. Individual open/read/write/request deadlines default to 15
 seconds, and each full inspection has a 90-second deadline. Both are configurable
 through `--timeout` and `--session-timeout` (positive, at most 300 seconds).
 
-The Linux optional dependency is `dbus-fast>=5,<6`; it is imported only during
-native opening. The core package and simulator still require neither D-Bus nor
+The Linux optional dependency is `dbus-fast>=5,<6`. It loads when listing
+paired devices or opening a native connection. The core package and simulator still require neither D-Bus nor
 Bluetooth. No PyBluez extension, raw HCI socket, serial-device binding, `sudo`,
 system service, or Bluetooth configuration edit is performed by the adapter.
 Kernel/distribution policy can still deny access and is reported as an error.

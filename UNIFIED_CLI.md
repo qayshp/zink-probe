@@ -36,11 +36,13 @@ Pillow to decode-check JPEGs; read-only status does not need Pillow.
 | Command | Purpose | Printer access |
 | --- | --- | --- |
 | `prepare INPUT BUNDLE` | EXIF/sRGB, fill/fit/preserve-edges, JPEG and safe-area previews | None |
-| `plan BUNDLE JOB` | Snapshot JPEG; bind printer, name, copies and stable UUID | None |
+| `enroll --list` | List likely Select candidates from the Windows or Linux pairing cache | None |
+| `enroll --address MAC --output FILE` | Verify one selected printer and save a private profile on Windows or Linux | Read-only |
+| `plan BUNDLE JOB --profile FILE` | Snapshot the JPEG and bind the printer, name, copies and stable UUID | None |
 | `show JOB [--journal FILE]` | Validate job; display optional journal record | None |
-| `status --address MAC --device-id ID` | Identity, firmware, battery, status, queue, config and counters | Read-only |
-| `submit JOB --address MAC --journal FILE` | Preflight, allocate, upload and observe this one job | **Prints for a real plan** |
-| `reconcile JOB --address MAC --journal FILE` | Observe an already attempted job; never resume or resend | Read-only |
+| `status --profile FILE` | Identity, firmware, battery, status, queue, config and counters | Read-only |
+| `submit JOB --profile FILE --journal FILE` | Preflight, allocate, upload and observe this one job | **Prints for a real plan** |
+| `reconcile JOB --profile FILE --journal FILE` | Observe an already attempted job without resending | Read-only |
 | `update check`, `update download DIR`, `update install` | Check stable releases, download a verified file or update the CLI virtual environment | None |
 
 Status and reconciliation enforce the diagnostic request allowlist before I/O.
@@ -49,14 +51,37 @@ two-second gaps, stopping at the first failure. Configuration and counters must
 remain unchanged. JSON includes status/battery, queue, firmware and counters;
 the private trace retains full identity, capability and configuration replies.
 
-Real operations need existing OS pairing, the protocol-reported **Classic MAC**,
-and the known **32-hex protocol device ID**. The plan carries the ID for later
-submission/reconciliation. Use the [read-only identity instructions](FIRST_PRINT.md#get-the-printer-identity-for-desktop-printing)
-to obtain both values on a Mac or reuse an existing trusted record. A macOS BLE
-UUID is used for discovery selection. `--transport auto` chooses this host's native adapter;
-explicit `macos`, `linux`, or `windows` must match the running OS. `--adapter`
-optionally selects Linux `hciN` or a Windows local-radio MAC. Pairing and radio
-power are never changed by these commands.
+## Enroll a Select on Windows or Linux
+
+Pair the awake Select in the desktop's Bluetooth settings, then run
+`zink enroll --list`. The list contains locally cached paired candidates whose
+names match a Select. It includes their Classic address and local adapter for
+selection. Figure out which entry belongs to the printer you intend to use and
+pass its address explicitly. If a renamed printer is missing from the list,
+use its Classic address from the OS Bluetooth tools. If the same printer is
+paired through two adapters, add `--adapter hciN` on Linux or `--adapter RADIO_MAC`
+on Windows. Add the same argument when enrolling the chosen address.
+
+```sh
+zink enroll --list
+zink enroll --address PRINTER_MAC --output select-printer.json
+zink status --profile select-printer.json
+```
+
+Enrollment opens one bounded RFCOMM session, verifies the Select model and
+matches the printer-reported Bluetooth address to the selected pairing. It
+saves the canonical 16-byte protocol device ID with the paired address, platform,
+and any explicitly selected adapter. The output directory must already exist.
+The new file is private and can be passed to the Windows queue installer as
+`-DeviceConfig`. Enrollment writes no raw trace. Choose a new path to enroll
+again. For a failed connection, wake the printer, bring it nearby, and check
+Bluetooth power and pairing in the operating system before retrying explicitly.
+
+On macOS, obtain both identifiers through the [read-only discovery probe](FIRST_PRINT.md#get-the-printer-identity-for-desktop-printing).
+The manual CLI route remains available on each platform. For real commands
+that use separate identifiers, `--transport auto` chooses this host's native
+adapter, and `--adapter` optionally selects Linux `hciN` or a Windows local-radio MAC.
+Explicit `macos`, `linux`, or `windows` must match the running OS.
 
 ## Entirely offline example
 
@@ -78,28 +103,34 @@ reconciliation above reads the saved completed record locally.
 
 ## Real job workflow
 
-Replace `PRINTER_MAC` and `PROTOCOL_DEVICE_ID` with trusted values. Everything
-through `show` below is offline except `status`, which only reads the printer:
+On Windows and Linux, use the profile saved during enrollment. Status reads
+the paired printer again. The remaining commands in this block work offline.
 
 ```sh
-zink status --address PRINTER_MAC --device-id PROTOCOL_DEVICE_ID
+zink status --profile select-printer.json
 zink prepare photo.jpg prepared-photo --mode preserve-edges --quality 100 --subsampling 4:4:4
-zink plan prepared-photo photo-job --device-id PROTOCOL_DEVICE_ID --name PHOTO --copies 1 --allow-alternative-sampling
+zink plan prepared-photo photo-job --profile select-printer.json --name PHOTO --copies 1 --allow-alternative-sampling
 zink show photo-job
 ```
 
 **This next command prints.** Use it only when ready to spend the selected sheets:
 
 ```sh
-zink submit photo-job --address PRINTER_MAC --journal select-jobs.sqlite
+zink submit photo-job --profile select-printer.json --journal select-jobs.sqlite
 ```
 
 Keep and reuse that journal for this printer. If the outcome is uncertain:
 
 ```sh
 zink show photo-job --journal select-jobs.sqlite
-zink reconcile photo-job --address PRINTER_MAC --journal select-jobs.sqlite
+zink reconcile photo-job --profile select-printer.json --journal select-jobs.sqlite
 ```
+
+For the manual route on macOS or with an existing trusted identity record,
+replace `--profile` with `--address PRINTER_MAC --device-id PROTOCOL_DEVICE_ID`
+for `status`, `--device-id PROTOCOL_DEVICE_ID` for `plan`, and
+`--address PRINTER_MAC` for `submit` and `reconcile`. Live preflight uses the
+device ID from the saved plan and verifies it at connection time.
 
 Preparation defaults remain quality 90, baseline JPEG, optimized Huffman and
 4:2:0. Alternate 4:2:2/4:4:4 sampling needs explicit opt-in when planning.
@@ -183,9 +214,11 @@ returns `no_release` from the updater.
 
 ## Output and privacy
 
-Commands emit JSON; help/argument messages use argparse conventions. Summaries
-omit printer identity/custom device name; those remain in private plans/traces.
-The user-supplied job name appears in the local job summary.
+Commands emit JSON and help follows argparse conventions. Explicit
+`enroll --list` shows cached Bluetooth names and addresses so you can select a
+printer. Enrollment results omit the protocol device ID. It stays in the
+private profile and subsequent plans and traces. The user-supplied job name
+appears in the local job summary.
 
 | Exit | Meaning |
 | --- | --- |
@@ -203,7 +236,8 @@ Traces default to `logs/<UTC>-zink-<command>-<random>.jsonl`, exclusively create
 and immediately flushed. New plans/directories/files request POSIX modes
 0700/0600; Windows follows the containing account directory's ACL. Traces can
 include identity/configuration data and entire image uploads. Keep plans,
-journals and traces private. Existing files are never overwritten.
+journals and traces private. The enrollment profile requests POSIX mode 0600
+or an explicit owner/System ACL on Windows. Existing files are never overwritten.
 
 ## Validation boundary
 
@@ -211,9 +245,12 @@ The new tests cover preparation through simulated completion, 90/4:2:0 and
 100/4:4:4, exact payload transfer, damaged/changed plans, source independence,
 native dispatch without Bluetooth, wrong identity/battery/paused preflight,
 connection failures, lost allocation/status replies, cancellation/deadlines,
-duplicate/unresolved guards and allowlisted reconciliation. CI runs the installed
+duplicate/unresolved guards and allowlisted reconciliation. Enrollment tests
+cover cached candidate selection, rejection of wrong devices, private profiles
+and the live identity recheck with a simulated printer. CI runs the installed
 CLI workflow on macOS/Linux/Windows with Python 3.11 and 3.14. Hardware validation
-for this milestone is read-only: no sheets are printed by the new CLI.
+of the underlying CLI adapter for this milestone was read-only. First-use
+enrollment on a physical Select remains to be verified on Windows and Linux.
 See [recorded software/hardware results and the frame audit](experiments/unified-cli/README.md),
 including the unresolved ColorBerry connection timeouts.
 

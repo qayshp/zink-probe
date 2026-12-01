@@ -7,6 +7,7 @@ DLLs are loaded only on explicit native use. Importing this file is portable.
 import ctypes as C
 import socket
 import sys
+from contextlib import closing
 
 AF_BTH = 32
 BTHPROTO_RFCOMM = 3
@@ -55,6 +56,19 @@ class DeviceInfo(C.Structure):
     ]
 
 
+class DeviceSearchParams(C.Structure):
+    _fields_ = [
+        ("size", C.c_uint32),
+        ("authenticated", C.c_int32),
+        ("remembered", C.c_int32),
+        ("unknown", C.c_int32),
+        ("connected", C.c_int32),
+        ("inquiry", C.c_int32),
+        ("timeout_multiplier", C.c_ubyte),
+        ("radio", C.c_void_p),
+    ]
+
+
 def address_number(address):
     return int(address.replace(":", ""), 16)
 
@@ -99,21 +113,29 @@ class BluetoothApi:
         self.device_info = _function(
             bt, "BluetoothGetDeviceInfo", dword, ptr, C.POINTER(DeviceInfo)
         )
+        self.first_device = _function(
+            bt,
+            "BluetoothFindFirstDevice",
+            ptr,
+            C.POINTER(DeviceSearchParams),
+            C.POINTER(DeviceInfo),
+        )
+        self.next_device = _function(
+            bt, "BluetoothFindNextDevice", boolean, ptr, C.POINTER(DeviceInfo)
+        )
+        self.close_device_find = _function(bt, "BluetoothFindDeviceClose", boolean, ptr)
         self.last_error = C.get_last_error
 
 
-def cached_devices(address, *, _api=None):
-    """Read one exact device's cached state on each local radio; close all handles."""
-    api = _api or BluetoothApi()
+def _radios(api):
     params = RadioParams(C.sizeof(RadioParams))
     radio = C.c_void_p()
     finder = api.first(C.byref(params), C.byref(radio))
     if not finder:
         code = api.last_error()
         if code == ERROR_NO_MORE_ITEMS:
-            return []
+            return
         raise OSError(code, "Cannot enumerate Windows Bluetooth radios")
-    results = []
     try:
         while True:
             try:
@@ -121,26 +143,7 @@ def cached_devices(address, *, _api=None):
                 code = api.radio_info(radio, C.byref(info))
                 if code:
                     raise OSError(code, "Cannot read Windows Bluetooth radio")
-                device = DeviceInfo(
-                    size=C.sizeof(DeviceInfo), address=address_number(address)
-                )
-                code = api.device_info(radio, C.byref(device))
-                if code not in (0, ERROR_NOT_FOUND):
-                    raise OSError(
-                        code,
-                        "Cannot read Windows cached Bluetooth device; ensure the exact printer "
-                        "has been discovered and paired in Windows Bluetooth settings",
-                    )
-                results.append(
-                    {
-                        "local_address": address_text(info.address),
-                        "address": address,
-                        "known": code == 0,
-                        "authenticated": code == 0 and bool(device.authenticated),
-                        "remembered": code == 0 and bool(device.remembered),
-                        "connected": code == 0 and bool(device.connected),
-                    }
-                )
+                yield radio, address_text(info.address)
             finally:
                 api.close_radio(radio)
             radio = C.c_void_p()
@@ -151,6 +154,79 @@ def cached_devices(address, *, _api=None):
                 break
     finally:
         api.close_find(finder)
+
+
+def cached_devices(address, *, _api=None):
+    """Read one exact device's cached state on each local radio."""
+    api = _api or BluetoothApi()
+    results = []
+    with closing(_radios(api)) as radios:
+        for radio, local_address in radios:
+            device = DeviceInfo(
+                size=C.sizeof(DeviceInfo), address=address_number(address)
+            )
+            code = api.device_info(radio, C.byref(device))
+            if code not in (0, ERROR_NOT_FOUND):
+                raise OSError(
+                    code,
+                    "Cannot read Windows cached Bluetooth device; ensure the exact printer "
+                    "has been discovered and paired in Windows Bluetooth settings",
+                )
+            results.append(
+                {
+                    "local_address": local_address,
+                    "address": address,
+                    "known": code == 0,
+                    "authenticated": code == 0 and bool(device.authenticated),
+                    "remembered": code == 0 and bool(device.remembered),
+                    "connected": code == 0 and bool(device.connected),
+                }
+            )
+    return results
+
+
+def paired_devices(adapter=None, *, _api=None):
+    """Enumerate cached authenticated Classic devices without starting inquiry."""
+    api = _api or BluetoothApi()
+    results, found_radio = [], False
+    with closing(_radios(api)) as radios:
+        for radio, local_address in radios:
+            if adapter is not None and local_address != adapter:
+                continue
+            found_radio = True
+            search = DeviceSearchParams(C.sizeof(DeviceSearchParams), 1, radio=radio)
+            device = DeviceInfo(size=C.sizeof(DeviceInfo))
+            finder = api.first_device(C.byref(search), C.byref(device))
+            if not finder:
+                code = api.last_error()
+                if code in (ERROR_NO_MORE_ITEMS, ERROR_NOT_FOUND):
+                    continue
+                raise OSError(code, "Cannot list paired Windows Bluetooth devices")
+            try:
+                while True:
+                    if device.authenticated:
+                        name = bytes(device.name).decode("utf-16-le", errors="replace")
+                        results.append(
+                            {
+                                "name": name.split("\0", 1)[0],
+                                "address": address_text(device.address),
+                                "adapter": local_address,
+                            }
+                        )
+                    device = DeviceInfo(size=C.sizeof(DeviceInfo))
+                    if not api.next_device(finder, C.byref(device)):
+                        code = api.last_error()
+                        if code != ERROR_NO_MORE_ITEMS:
+                            raise OSError(
+                                code, "Cannot finish Windows device enumeration"
+                            )
+                        break
+            finally:
+                api.close_device_find(finder)
+    if not found_radio:
+        raise ConnectionError(
+            "No matching Windows Bluetooth radio is available; check Bluetooth power"
+        )
     return results
 
 

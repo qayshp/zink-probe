@@ -3,6 +3,7 @@
 import argparse
 import asyncio
 import json
+import os
 from dataclasses import asdict
 from datetime import UTC, datetime
 from pathlib import Path
@@ -13,8 +14,11 @@ from .jobs import FramedSession, JobEngine, JobJournal
 from .jobs.adapter_checks import device_id, positive_seconds, run_checks
 from .jobs.backends import resolve_transport, stream_factory
 from .jobs.diagnostics import ReadOnlySession
+from .jobs.enrollment import enroll_printer, paired_selects
 from .jobs.journal import SubmissionBlocked
+from .jobs.linux import normalize_address
 from .jobs.model import require
+from .jobs.printer_profile import load_profile, normalize_adapter, save_profile
 from .jobs.saved_plan import create_plan, load_plan, summary
 from .jobs.simulator import DEVICE_ID
 from .trace import Trace
@@ -26,10 +30,16 @@ def _connection_arguments(parser):
         choices=("auto", "macos", "linux", "windows", "simulated"),
         default="auto",
     )
-    parser.add_argument(
+    endpoint = parser.add_mutually_exclusive_group()
+    endpoint.add_argument(
         "--address", help="Paired printer's Classic Bluetooth MAC, not a BLE UUID"
     )
-    parser.add_argument("--adapter", help="Linux hciN or Windows local-radio MAC")
+    endpoint.add_argument(
+        "--profile", type=Path, help="Private enrolled printer profile"
+    )
+    parser.add_argument(
+        "--adapter", help="Linux hciN or Windows local-radio MAC for manual targeting"
+    )
     parser.add_argument(
         "--timeout",
         type=positive_seconds,
@@ -51,6 +61,27 @@ def parser():
     update_cli.add_arguments(
         commands.add_parser("update", help="Check, download or install CLI updates")
     )
+    enroll = commands.add_parser(
+        "enroll",
+        help="List paired candidates or verify one Select read-only (Windows/Linux)",
+    )
+    selection = enroll.add_mutually_exclusive_group(required=True)
+    selection.add_argument(
+        "--list", action="store_true", help="List cached paired Select candidates"
+    )
+    selection.add_argument(
+        "--address", help="Explicitly select a paired Classic Bluetooth MAC"
+    )
+    enroll.add_argument("--adapter", help="Linux hciN or Windows local-radio MAC")
+    enroll.add_argument(
+        "--output", type=Path, help="New private profile file (required with --address)"
+    )
+    enroll.add_argument(
+        "--timeout",
+        type=positive_seconds,
+        default=20.0,
+        help="Whole enrollment deadline, seconds (default 20)",
+    )
     plan = commands.add_parser(
         "plan", help="Offline: snapshot a prepared bundle as one stable job"
     )
@@ -63,6 +94,7 @@ def parser():
     target.add_argument(
         "--simulated", action="store_true", help="Create a simulation-only job"
     )
+    target.add_argument("--profile", type=Path, help="Private enrolled printer profile")
     plan.add_argument("--name", default="Select photo")
     plan.add_argument("--copies", type=int, default=1)
     plan.add_argument(
@@ -82,7 +114,7 @@ def parser():
     status.add_argument(
         "--device-id",
         type=device_id,
-        help="Required expected identity for a real printer",
+        help="Expected 32-hex protocol device ID for manual targeting",
     )
     status.add_argument("--sessions", type=int, choices=(1, 2, 3), default=1)
     status.add_argument("--session-timeout", type=positive_seconds, default=90.0)
@@ -116,8 +148,74 @@ def _endpoint(args, simulated):
     if simulated and (args.address or args.adapter):
         raise ValueError("Simulation takes no Bluetooth address or adapter")
     if not simulated and not args.address:
-        raise ValueError("--address is required for a paired real printer")
+        raise ValueError("A paired real printer requires --profile or --address")
     return selected, stream_factory(selected, args.adapter)
+
+
+def _apply_profile(args, expected_device_id=None, *, simulated=False):
+    if args.profile is None:
+        return None
+    require(
+        not simulated and args.transport != "simulated",
+        "Simulation takes no real printer profile",
+    )
+    require(
+        args.adapter is None, "--adapter cannot override an enrolled printer profile"
+    )
+    profile = load_profile(args.profile)
+    require(
+        args.transport in ("auto", profile.transport),
+        "--transport does not match the printer profile",
+    )
+    require(
+        expected_device_id in (None, profile.device_id),
+        "Printer profile identity does not match the saved job",
+    )
+    args.transport, args.address, args.adapter = (
+        profile.transport,
+        profile.address,
+        profile.adapter,
+    )
+    return profile
+
+
+def _enroll(args, output):
+    transport = resolve_transport("auto")
+    require(
+        transport in ("linux", "windows"),
+        "Enrollment is available on Windows and Linux",
+    )
+    adapter = normalize_adapter(transport, args.adapter)
+    output.update(read_only=True, transport=transport)
+    if args.list:
+        require(
+            args.output is None, "--output requires an explicitly selected --address"
+        )
+        candidates = asyncio.run(paired_selects(transport, adapter, args.timeout))
+        output["candidates"] = candidates
+        if not candidates:
+            output["next"] = (
+                "Pair the Select in system Bluetooth settings first. If it already has a custom name, "
+                "select its Classic address explicitly using --address."
+            )
+        return 0
+
+    require(args.output is not None, "--output is required with --address")
+    require(
+        args.output.parent.is_dir(), "Choose an existing directory for the new profile"
+    )
+    if os.path.lexists(args.output):
+        raise FileExistsError("Printer profile already exists; choose a new file")
+    address = normalize_address(args.address)
+    try:
+        profile = asyncio.run(enroll_printer(transport, address, adapter, args.timeout))
+    except TimeoutError:
+        raise TimeoutError(
+            "Enrollment timed out; check printer power, range, and existing pairing"
+        ) from None
+    save_profile(args.output, profile)
+    output.update(profile=str(args.output), identity_verified=True)
+    return 0
 
 
 def _log(args):
@@ -222,11 +320,16 @@ def _result_code(result):
 def _execute(args, output):
     if args.command == "update":
         return update_cli.run(args, output)
+    if args.command == "enroll":
+        return _enroll(args, output)
     if args.command == "plan":
+        target = DEVICE_ID if args.simulated else args.device_id
+        if args.profile is not None:
+            target = load_profile(args.profile).device_id
         intent, _ = create_plan(
             args.bundle,
             args.output,
-            expected_device_id=DEVICE_ID if args.simulated else args.device_id,
+            expected_device_id=target,
             simulated=args.simulated,
             name=args.name,
             copies=args.copies,
@@ -236,12 +339,15 @@ def _execute(args, output):
         return 0
     if args.command == "status":
         simulated = args.transport == "simulated"
+        if args.profile is not None:
+            require(args.device_id is None, "Choose either --profile or --device-id")
+            args.device_id = _apply_profile(args, simulated=simulated).device_id
         if simulated:
             require(args.device_id in (None, DEVICE_ID), "Wrong simulated identity")
             args.device_id = DEVICE_ID
         elif args.device_id is None:
             raise ValueError(
-                "--device-id is required; obtain it with the existing discovery probe"
+                "Use --profile or supply --device-id. Run zink enroll on Windows/Linux or zink-probe probe on macOS."
             )
         selected, factory = _endpoint(args, simulated)
         output.update(
@@ -267,6 +373,8 @@ def _execute(args, output):
     )
     if args.command == "show" and args.journal is None:
         return 0
+    if args.command in ("submit", "reconcile"):
+        _apply_profile(args, intent["device_id"], simulated=intent["simulated"])
     # Never silently create an empty journal for a request to inspect/reconcile.
     if args.command != "submit" and not args.journal.is_file():
         raise FileNotFoundError("Journal does not exist")
