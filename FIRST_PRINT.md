@@ -18,6 +18,10 @@ printer identity before live activation. On iPhone, you currently need a Mac
 with Xcode and a development-signed build. There is no App Store install for
 this project. See [Apple's device setup guide](https://developer.apple.com/documentation/xcode/running-your-app-on-simulated-or-physical-devices).
 
+The desktop development build adds a [single Windows tray icon](WINDOWS_PRINT_QUEUE.md#using-the-tray-icon)
+and [optional on-demand capture queues for macOS and Linux](POSIX_PRINT_QUEUE.md#run-a-capture-queue-on-demand).
+Use a current Native IPP queue build for those features. RC1 predates them.
+
 ## Get the desktop build
 
 Install [Python 3.11 or newer](https://www.python.org/downloads/). Check the

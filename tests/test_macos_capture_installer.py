@@ -100,6 +100,17 @@ def test_registration_failure_rolls_back_but_preserves_diagnostics(capture, syst
     assert (capture.root / "config.json").is_file()
 
 
+def test_on_demand_is_socket_activated_and_rejects_old_binary(capture, system):
+    demand = replace(capture, on_demand=True)
+    assert demand.agent["ProgramArguments"][-2:] == ["--on-demand", "60"]
+    assert demand.agent["Sockets"]["IPP"]["SockNodeName"] == "127.0.0.1"
+    assert demand.agent["Sockets"]["IPP"]["SockServiceName"] == str(demand.port)
+    assert "RunAtLoad" not in demand.agent and "KeepAlive" not in demand.agent
+    with pytest.raises(ValueError, match="newer build"):
+        installer.install(demand)
+    assert not demand.root.exists() and not demand.plist.exists()
+
+
 def test_does_not_remove_queue_appearing_during_launch(monkeypatch, capture, system):
     def queue_appeared(target):
         system["uri"] = target.uri

@@ -25,6 +25,7 @@ class Capture:
     layout: str
     port: int
     uid: int
+    on_demand: bool = False
 
     @property
     def name(self):
@@ -73,15 +74,26 @@ class Capture:
             self.root / "spool",
             self.root / "bridge.log",
         ]
-        return {
+        agent = {
             "Label": self.label,
             "ProgramArguments": [*map(str, paths), str(self.port)],
-            "RunAtLoad": True,
-            "KeepAlive": {"SuccessfulExit": False},
             "ThrottleInterval": 10,
             "Umask": 0o077,
             "StandardErrorPath": str(self.root / "launch-error.log"),
         }
+        if self.on_demand:
+            agent["ProgramArguments"].extend(["--on-demand", "60"])
+            agent["Sockets"] = {
+                "IPP": {
+                    "SockNodeName": "127.0.0.1",
+                    "SockServiceName": str(self.port),
+                    "SockFamily": "IPv4",
+                    "SockType": "stream",
+                }
+            }
+        else:
+            agent.update(RunAtLoad=True, KeepAlive={"SuccessfulExit": False})
+        return agent
 
     @property
     def registration(self):
@@ -136,6 +148,14 @@ def service_status(capture):
 def wait_for_listener(capture):
     deadline = time.monotonic() + 18
     while time.monotonic() < deadline:
+        if capture.on_demand:
+            # Wake an inactive socket before confirming which bridge holds it.
+            try:
+                with socket.create_connection(("127.0.0.1", capture.port), timeout=0.5):
+                    pass
+            except OSError:
+                time.sleep(0.25)
+                continue
         status = service_status(capture)
         pid = re.search(r"^\s*pid = ([0-9]+)\s*$", status.stdout, re.MULTILINE)
         if pid:
@@ -210,6 +230,10 @@ def install(capture):
         raise ValueError("A service or queue already uses the requested name.")
     if not command(str(capture.binary), "--version").stdout.startswith("zink-ipp "):
         raise ValueError("Expected the project's zink-ipp executable.")
+    if capture.on_demand:
+        probe = command(str(capture.binary), "--supports-on-demand", check=False)
+        if probe.returncode or probe.stdout.strip() != "socket-activation-v1":
+            raise ValueError("This bridge needs a newer build for --on-demand.")
     command(str(capture.python), "-c", "import PIL, zink_probe.ipp_worker")
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", capture.port))
@@ -274,6 +298,11 @@ def main():
         "--layout", choices=("fill", "preserve-edges"), default="preserve-edges"
     )
     parser.add_argument("--port", type=int)
+    parser.add_argument(
+        "--on-demand",
+        action="store_true",
+        help="Let launchd hold the listener and run the bridge as needed.",
+    )
     args = parser.parse_args()
     port = (
         args.port
@@ -292,6 +321,7 @@ def main():
         args.layout,
         port,
         os.getuid() if hasattr(os, "getuid") else -1,
+        args.on_demand,
     )
     if args.action != "plan":
         if sys.platform != "darwin" or capture.uid <= 0:

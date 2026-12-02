@@ -22,6 +22,12 @@ runs from the same commit. Downloading Actions artifacts requires a GitHub
 login and individual build artifacts expire after 14 days. Use the source
 checkout for setup scripts if there is no staged setup archive.
 
+For the Windows tray and windowless bridge, choose a Windows setup bundle
+that contains `Install-SelectTray.ps1` and `Update-SelectBridgeWindow.ps1`.
+For on-demand Mac or Linux capture queues, use setup scripts from the same
+commit as a bridge that reports `socket-activation-v1` for `--supports-on-demand`.
+These features were added after `v0.1.0rc1`.
+
 ## Check before installing
 
 Run the setup check from the checkout or extracted desktop setup archive. It

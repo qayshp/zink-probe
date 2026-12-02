@@ -32,6 +32,12 @@ loopback endpoint. To use the Borderless layout, add `--layout fill` to each
 invocation. The installer defaults to ports 8632 for Preserve Edges and 8631
 for Borderless. Use `--port` with an unused port if needed.
 
+For a bridge that runs only when CUPS or an application contacts it, add
+`--on-demand` to both `plan` and `install`. This requires a
+[compatible bridge](POSIX_PRINT_QUEUE.md#run-a-capture-queue-on-demand).
+With this option, launchd holds the local port through idle exits. The
+default installation starts the bridge at login.
+
 Run the same command with `install` in place of `plan`. The installer checks
 that the bridge and Python worker run, that the user launch session is
 available, and that the queue name, service name, port and data directory are
@@ -74,6 +80,32 @@ The graphical Preview dialog, login startup and system-spooler status for
 rejected or interrupted jobs still need validation. See the
 [Linux status notes](LINUX_PRINT_QUEUE.md#important-status-limitation-before-live-linux-printing).
 
+## On-demand capture verification
+
+To reproduce the idle/wake cycle with the standard one-minute setting:
+
+1. Plan and install the capture queue with `--on-demand`. Note its CUPS queue
+   identifier, launchd label and capture data directory from the plan.
+2. Close the print dialog and wait for `launchctl print "gui/$(id -u)/LABEL"`
+   to show no `pid =` line. Substitute the planned label. `lpstat -v QUEUE`
+   should still report the same loopback destination.
+3. Submit a one-page PDF using `lp -d QUEUE "/path/to/one-page.pdf"`. Check the
+   agent PID shortly after submission and the new `jobs/*/result.json`.
+4. After the bridge goes idle, submit once more. Check for a new PID, one
+   additional receipt and an unchanged first receipt. Opening a Print dialog
+   during the idle wait can restart the timer.
+
+On Apple Silicon macOS, a temporary on-demand queue stayed registered with
+no bridge process. Two separate submissions to that queue through the system
+CUPS spooler each woke the bridge and produced exactly one capture receipt.
+The second wake had a new process ID. An open HTTP request kept the first
+process alive across the idle threshold. The test shortened the timeout to
+four seconds and held the connection for seven. A pending IPP job also kept
+the bridge awake after its client disconnected. Canceling that job allowed
+idle exit and created no capture receipt. Both submitted PDFs' receipts recorded
+`bluetooth_opened: false`. Cleanup restored the original CUPS queue inventory
+and default. This exercised the current source build.
+
 ## Keep the bridge current
 
 Use the optional per-user [automatic download schedule](POSIX_PRINT_QUEUE.md#stage-native-bridge-updates-automatically)
@@ -90,7 +122,7 @@ agents were removed after validation.
 ## Remove the queue or inspect a setup problem
 
 Use the same binary, layout, port and data-path arguments with `remove` when
-the queue is idle. Only a matching LaunchAgent and loopback queue are removed.
+the queue is idle. Include `--on-demand` if you installed with it. Only a matching LaunchAgent and loopback queue are removed.
 Saved images and diagnostics remain under
 `~/Library/Application Support/Zink Probe` by default. Use a fresh `--root`
 for a reinstall if you want to keep the old data where it is. On setup failure,

@@ -17,7 +17,13 @@ try {
     if (!$locked) { throw 'Another setup or removal is already running for this queue.' }
     $queue = Get-ZinkQueue $layout.queue
     $task = Get-ScheduledTask -TaskName $layout.task -TaskPath '\' -ErrorAction SilentlyContinue
-    if (!$queue -and !$task) { Write-Output 'This managed queue and task are already absent.'; return }
+    if (!$queue -and !$task) {
+        if ($PSCmdlet.ShouldProcess('Sprocket Select tray', 'Remove its registration if unused')) {
+            & (Join-Path $PSScriptRoot 'Install-SelectTray.ps1') -RemoveIfUnused
+        }
+        Write-Output 'This managed queue and task are already absent.'
+        return
+    }
     if ($task) { Assert-ZinkOwnsTask $task $layout }
     if (@(Get-ChildItem -LiteralPath (Join-Path $layout.data 'incoming') -Filter '*.rgb' -ErrorAction SilentlyContinue).Count) {
         throw 'The bridge has an active or unresolved raster. Check its job receipt and status before removing the queue.'
@@ -36,6 +42,7 @@ try {
             Stop-ScheduledTask -TaskName $layout.task -TaskPath '\'
             Unregister-ScheduledTask -TaskName $layout.task -TaskPath '\' -Confirm:$false
         }
+        & (Join-Path $PSScriptRoot 'Install-SelectTray.ps1') -RemoveIfUnused
         Write-Output "Private captures and job journals are retained at $($layout.data)."
     }
 } finally {

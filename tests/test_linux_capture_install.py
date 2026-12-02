@@ -46,6 +46,17 @@ def test_service_argument_escaping_preserves_literal_paths():
         installer.unit_quote("/tmp/path\nExecStart=bad")
 
 
+def test_on_demand_queue_leaves_boot_listening_to_systemd(tmp_path):
+    _, _, service, _ = installer.plan(
+        tmp_path / "binary", tmp_path / "python", tmp_path, "fill", 8765, on_demand=True
+    )
+    assert '"--on-demand" "60"' in service
+    assert "[Install]" not in service
+    unit = installer.socket_unit(8765)
+    assert "ListenStream=127.0.0.1:8765" in unit
+    assert "Accept=no" in unit and "WantedBy=sockets.target" in unit
+
+
 @pytest.mark.parametrize("layout,port", [("live", 8632), ("fill", 0), ("fill", 65536)])
 def test_invalid_plan_rejected(tmp_path, layout, port):
     with pytest.raises(ValueError):

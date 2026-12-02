@@ -24,6 +24,31 @@ def patch(root, *, synchronous_raster_errors=False):
 
     if not synchronous_raster_errors:
         return
+    # Socket activation can leave the accept loop idle while a client is still
+    # uploading a document or fetching its job status. An accepted socket can
+    # no longer be handed to a newly activated process.
+    path = Path(root) / "pappl/system.c"
+    source = path.read_text()
+    for old, new in [
+        (
+            "      // Resume listening\n",
+            "      // Resume listening\n      cupsMutexLock(&system->clients_mutex);\n",
+        ),
+        (
+            "      // Possible idle shutdown...\n",
+            """      // Only this thread accepts connections. Check clients before jobs so
+      // a client's final submission cannot race the job count and get stranded.
+      cupsMutexLock(&system->clients_mutex);
+      bool has_clients = system->num_clients > 0;
+      cupsMutexUnlock(&system->clients_mutex);
+""",
+        ),
+        ("      if (jcount == 0)\n", "      if (!has_clients && jcount == 0)\n"),
+    ]:
+        if source.count(old) != 1:
+            raise ValueError(f"Pinned PAPPL idle shutdown precondition changed: {old}")
+        source = source.replace(old, new)
+    path.write_text(source)
     path = Path(root) / "pappl/job-ipp.c"
     source = path.read_text()
     before = """    _papplJobProcessRaster(job, client);

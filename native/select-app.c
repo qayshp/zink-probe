@@ -22,6 +22,11 @@
 #  include <signal.h>
 #  include <spawn.h>
 #  include <time.h>
+#  include <sys/socket.h>
+#  include <netinet/in.h>
+#  ifdef __APPLE__
+#    include <launch.h>
+#  endif
 #  define O_BINARY 0
 extern char **environ;
 #endif
@@ -252,13 +257,77 @@ static bool driver(pappl_system_t *system, const char *name, const char *uri, co
   return true;
 }
 
+#ifndef _WIN32
+/* The service manager keeps its copy while PAPPL runs and after idle exit. */
+static bool add_activated_listener(pappl_system_t *system, int port) {
+  int fd;
+#ifdef __APPLE__
+  int *fds = NULL;
+  size_t count = 0;
+  int error = launch_activate_socket("IPP", &fds, &count);
+  if (error) {
+    fprintf(stderr, "launch_activate_socket(IPP): %s\n", strerror(error));
+    return false;
+  }
+  if (count != 1) {
+    fprintf(stderr, "Expected one launchd IPP socket, received %zu.\n", count);
+    for (size_t i = 0; i < count; i++) close(fds[i]);
+    free(fds);
+    return false;
+  }
+  fd = fds[0];
+  free(fds);
+#else
+  char pid[32];
+  snprintf(pid, sizeof(pid), "%ld", (long)getpid());
+  const char *owner = getenv("LISTEN_PID"), *count = getenv("LISTEN_FDS");
+  if (!owner || strcmp(pid, owner) || !count || strcmp(count, "1")) return false;
+  fd = 3;  /* systemd's first inherited descriptor */
+#endif
+  struct sockaddr_in address = {0};
+  socklen_t size = sizeof(address), optsize = sizeof(int);
+  int type = 0;
+#ifndef __APPLE__
+  int listening = 0;
+#endif
+  if (getsockname(fd, (struct sockaddr *)&address, &size) != 0 ||
+      size != sizeof(address) || address.sin_family != AF_INET ||
+      ntohl(address.sin_addr.s_addr) != INADDR_LOOPBACK || ntohs(address.sin_port) != port ||
+      getsockopt(fd, SOL_SOCKET, SO_TYPE, &type, &optsize) != 0 || type != SOCK_STREAM ||
+#ifdef __APPLE__
+      /* Darwin defines SO_ACCEPTCONN but rejects getsockopt for it. */
+      listen(fd, SOMAXCONN) < 0 ||
+#else
+      getsockopt(fd, SOL_SOCKET, SO_ACCEPTCONN, &listening, &optsize) != 0 || !listening ||
+#endif
+      fcntl(fd, F_SETFD, FD_CLOEXEC) < 0 || !papplSystemAddListenerFd(system, fd)) {
+    fprintf(stderr, "Invalid IPP listener (fd %d, family %u, address %x, port %u, type %d).\n",
+            fd, (unsigned)address.sin_family, (unsigned)ntohl(address.sin_addr.s_addr),
+            (unsigned)ntohs(address.sin_port), type);
+    close(fd);
+    return false;
+  }
+  return true;
+}
+#endif
+
 int main(int argc, char **argv) {
   pappl_system_t *system;
   pappl_printer_t *printer;
   pappl_pr_driver_t entry = {"select", "HP Sprocket Select", "MFG:HP;MDL:Sprocket Select;", NULL};
   int port;
   if (argc == 2 && !strcmp(argv[1], "--version")) { puts("zink-ipp 0.1 (PAPPL bridge)"); return 0; }
-  if (argc != 7) { fprintf(stderr, "Usage: zink-ipp PYTHON CONFIG JOBS-DIR SPOOL-DIR LOG PORT\n"); return 2; }
+  int idle_seconds = 0;
+#ifndef _WIN32
+  if (argc == 2 && !strcmp(argv[1], "--supports-on-demand")) { puts("socket-activation-v1"); return 0; }
+  if (argc == 9 && !strcmp(argv[7], "--on-demand")) {
+    char *end;
+    long seconds = strtol(argv[8], &end, 10);
+    if (*end || seconds < 1 || seconds > 86400) return 2;
+    idle_seconds = (int)seconds;
+  }
+#endif
+  if (argc != 7 && !idle_seconds) { fprintf(stderr, "Usage: zink-ipp PYTHON CONFIG JOBS-DIR SPOOL-DIR LOG PORT\n"); return 2; }
   python_exe = argv[1]; config_path = argv[2]; jobs_dir = argv[3]; port = atoi(argv[6]);
   if (port < 1024 || port > 65535 || snprintf(state_path, sizeof(state_path), "%s/queue.state", argv[4]) >= sizeof(state_path)) return 2;
   papplDeviceAddScheme("zink", PAPPL_DEVTYPE_CUSTOM_LOCAL, NULL, device_open, device_close, device_read, device_write, NULL, NULL);
@@ -277,7 +346,19 @@ int main(int argc, char **argv) {
     papplSystemSetDefaultPrinterID(system, 1);
     papplSystemSaveState(system, state_path);
   }
-  if (!papplSystemAddListeners(system, "127.0.0.1")) { papplSystemDelete(system); return 1; }
+  bool listening;
+#ifndef _WIN32
+  if (idle_seconds) {
+    listening = add_activated_listener(system, port);
+    papplSystemSetIdleShutdown(system, idle_seconds);
+  } else
+#endif
+    listening = papplSystemAddListeners(system, "127.0.0.1");
+  if (!listening) {
+    fputs("Could not open the configured loopback listener.\n", stderr);
+    papplSystemDelete(system);
+    return 1;
+  }
   papplSystemRun(system);
   papplSystemSaveState(system, state_path);
   papplSystemDelete(system);

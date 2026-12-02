@@ -61,7 +61,20 @@ def unit_quote(value):
     )
 
 
-def plan(binary, python, root, layout, port):
+def socket_unit(port):
+    return f"""[Unit]
+Description=HP Sprocket Select loopback capture socket
+
+[Socket]
+ListenStream=127.0.0.1:{port}
+Accept=no
+
+[Install]
+WantedBy=sockets.target
+"""
+
+
+def plan(binary, python, root, layout, port, *, on_demand=False):
     if layout not in ("fill", "preserve-edges") or not 1024 <= port <= 65535:
         raise ValueError("Invalid capture layout or port")
     root = root.expanduser().resolve() / f"{layout}-capture"
@@ -78,6 +91,8 @@ def plan(binary, python, root, layout, port):
         str(root / "bridge.log"),
         str(port),
     ]
+    if on_demand:
+        command.extend(["--on-demand", "60"])
     unit = f"""[Unit]
 Description=HP Sprocket Select {layout} CAPTURE ONLY
 StartLimitIntervalSec=60
@@ -91,22 +106,24 @@ RestartSec=5
 UMask=0077
 NoNewPrivileges=yes
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
-
-[Install]
-WantedBy=default.target
 """
+    if not on_demand:
+        unit += "\n[Install]\nWantedBy=default.target\n"
     register = registration_commands(
         queue, port, f"HP Sprocket Select ({layout}) (capture)"
     )
     return root, name, unit, register
 
 
-def install(binary, python, root, layout, port, unit_directory):
+def install(binary, python, root, layout, port, unit_directory, *, on_demand=False):
     if sys.platform != "linux":
         raise ValueError("Installation requires Linux with a systemd user session")
-    root, name, unit, register = plan(binary, python, root, layout, port)
+    root, name, unit, register = plan(
+        binary, python, root, layout, port, on_demand=on_demand
+    )
     unit_path = unit_directory.expanduser().absolute() / name
-    if root.exists() or unit_path.exists():
+    socket_path = unit_path.with_suffix(".socket")
+    if any(p.exists() or p.is_symlink() for p in (root, unit_path, socket_path)):
         raise ValueError(
             "Capture data or service already exists; preserve and inspect it"
         )
@@ -116,6 +133,14 @@ def install(binary, python, root, layout, port, unit_directory):
     version = subprocess.check_output([str(binary.resolve()), "--version"], text=True)
     if not version.startswith("zink-ipp "):
         raise ValueError("Expected the project's zink-ipp executable")
+    if on_demand:
+        probe = subprocess.run(
+            [str(binary.resolve()), "--supports-on-demand"],
+            capture_output=True,
+            text=True,
+        )
+        if probe.returncode or probe.stdout.strip() != "socket-activation-v1":
+            raise ValueError("This bridge needs a newer build for --on-demand.")
     subprocess.run(
         [str(python.absolute()), "-c", "import PIL, zink_probe.ipp_worker"], check=True
     )
@@ -150,22 +175,31 @@ def install(binary, python, root, layout, port, unit_directory):
         unit_path.parent.mkdir(parents=True, exist_ok=True)
         with unit_path.open("x") as file:
             file.write(unit)
+        if on_demand:
+            with socket_path.open("x") as file:
+                file.write(socket_unit(port))
     finally:
         os.umask(old_umask)
     # Failures deliberately retain data/configuration for inspection. No overwrite
     # or automated live-mode conversion/replay is available in this installer.
     subprocess.run(["systemctl", "--user", "daemon-reload"], check=True)
-    subprocess.run(["systemctl", "--user", "enable", "--now", name], check=True)
-    for _ in range(40):
-        try:
-            with socket.create_connection(("127.0.0.1", port), timeout=0.5):
-                break
-        except OSError:
-            time.sleep(0.25)
-    else:
-        raise TimeoutError(
-            f"Capture listener failed to start; inspect journalctl --user -u {name}"
+    target = socket_path.name if on_demand else name
+    subprocess.run(["systemctl", "--user", "enable", "--now", target], check=True)
+    if on_demand:
+        subprocess.run(
+            ["systemctl", "--user", "is-active", "--quiet", target], check=True
         )
+    else:
+        for _ in range(40):
+            try:
+                with socket.create_connection(("127.0.0.1", port), timeout=0.5):
+                    break
+            except OSError:
+                time.sleep(0.25)
+        else:
+            raise TimeoutError(
+                f"Capture listener failed to start; inspect journalctl --user -u {name}"
+            )
     print(
         json.dumps(
             {"service": name, "data": str(root), "mode": "capture", "port": port}
@@ -193,10 +227,20 @@ if __name__ == "__main__":
     )
     parser.add_argument("--port", type=int, default=8632)
     parser.add_argument("--plan-only", action="store_true")
+    parser.add_argument(
+        "--on-demand",
+        action="store_true",
+        help="Let systemd hold the listener and run the bridge as needed.",
+    )
     args = parser.parse_args()
     if args.plan_only:
         root, name, unit, register = plan(
-            args.binary, args.python, args.root, args.layout, args.port
+            args.binary,
+            args.python,
+            args.root,
+            args.layout,
+            args.port,
+            on_demand=args.on_demand,
         )
         print(
             json.dumps(
@@ -204,6 +248,11 @@ if __name__ == "__main__":
                     "root": str(root),
                     "service": name,
                     "unit": unit,
+                    **(
+                        {"socket_unit": socket_unit(args.port)}
+                        if args.on_demand
+                        else {}
+                    ),
                     "register": register,
                 },
                 indent=2,
@@ -217,4 +266,5 @@ if __name__ == "__main__":
             args.layout,
             args.port,
             args.unit_directory,
+            on_demand=args.on_demand,
         )

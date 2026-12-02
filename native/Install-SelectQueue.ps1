@@ -57,62 +57,6 @@ function New-PrivateDirectory([string]$Path, $Identity) {
     [IO.Directory]::CreateDirectory($Path, $acl) | Out-Null
 }
 
-function Resolve-SetupPython([string]$Path) {
-    if (!$Path) {
-        $launcher = Get-Command py.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
-        if ($launcher) {
-            $Path = & $launcher.Source -3 -c 'import sys; print(sys.executable)' 2>$null
-            if ($LASTEXITCODE) { $Path = '' }
-        }
-    }
-    if (!$Path) {
-        $command = Get-Command python.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
-        $Path = $command.Source
-    }
-    if (!$Path -or !(Test-Path -LiteralPath $Path -PathType Leaf) -or (Get-Item -LiteralPath $Path).Length -eq 0) {
-        throw 'Install 64-bit desktop Python 3.11 or later, then reopen Windows PowerShell or supply -Python with the full python.exe path.'
-    }
-    $Path = (Get-Item -LiteralPath $Path).FullName
-    $details = & $Path -c "import ensurepip, json, platform, struct, sys, venv; print(json.dumps([sys.version_info.major, sys.version_info.minor, struct.calcsize('P') * 8, platform.machine(), sys.platform]))"
-    if ($LASTEXITCODE) { throw 'The selected Python could not verify its version and venv support. Select a 64-bit desktop Python 3.11 or later with -Python.' }
-    $info = $details | ConvertFrom-Json
-    if ($info[0] -ne 3 -or $info[1] -lt 11 -or $info[2] -ne 64 -or $info[3] -notin @('AMD64','ARM64') -or $info[4] -ne 'win32') {
-        throw 'The Windows queue requires desktop Python 3.11 or later on x64 or ARM64. Select it with -Python.'
-    }
-    return $Path
-}
-
-function Resolve-SetupFiles([string]$Native, [string]$Package) {
-    if (!$Native) { $Native = Join-Path $PSScriptRoot 'runtime' }
-    if (!(Test-Path -LiteralPath $Native -PathType Container)) { throw 'Extract the setup bundle before running the installer, or supply -NativeDirectory.' }
-    if (!$Package) {
-        $wheels = @(Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'wheel') -File -Filter 'zink_probe-*.whl' -ErrorAction SilentlyContinue)
-        if ($wheels.Count -ne 1) { throw 'Expected one matching zink_probe wheel in the extracted wheel folder. You can supply -Wheel.' }
-        $Package = $wheels[0].FullName
-    }
-    if (!(Test-Path -LiteralPath $Package -PathType Leaf) -or (Split-Path -Leaf $Package) -notlike 'zink_probe-*.whl') {
-        throw 'Choose the matching zink_probe wheel file from the Windows setup download.'
-    }
-    $Native = (Get-Item -LiteralPath $Native).FullName
-    $exe = Join-Path $Native 'zink-ipp.exe'
-    $checksumPath = Join-Path $Native 'SHA256.json'
-    if (!(Test-Path -LiteralPath $exe -PathType Leaf) -or !(Test-Path -LiteralPath $checksumPath -PathType Leaf)) {
-        throw 'The extracted runtime must include zink-ipp.exe and SHA256.json.'
-    }
-    $hashes = Get-Content -LiteralPath $checksumPath -Raw | ConvertFrom-Json
-    if ($hashes.Path -notcontains 'zink-ipp.exe') { throw 'The runtime checksum list is incomplete. Extract the setup download again.' }
-    foreach ($entry in $hashes) {
-        if ([IO.Path]::IsPathRooted($entry.Path) -or $entry.Path -match '(^|[/\\])\.\.([/\\]|$)') { throw 'The runtime contains an invalid checksum path.' }
-        $file = Join-Path $Native $entry.Path
-        if (!(Test-Path -LiteralPath $file -PathType Leaf) -or (Get-FileHash -LiteralPath $file).Hash -ne $entry.Hash) {
-            throw "The runtime file $($entry.Path) is missing or does not match its checksum. Extract the setup download again."
-        }
-    }
-    $version = & $exe --version
-    if ($LASTEXITCODE -or $version -notlike 'zink-ipp *') { throw 'The bundled bridge could not start. This x64 build needs Windows 11 x64 or ARM64 with x64 emulation.' }
-    @{ Native = $Native; Wheel = (Get-Item -LiteralPath $Package).FullName }
-}
-
 function Assert-PortAvailable([int]$Number) {
     if (Get-NetTCPConnection -State Listen -LocalPort $Number -ErrorAction SilentlyContinue) {
         throw "Port $Number is already in use. Choose a free -Port without stopping the existing application."
@@ -266,6 +210,7 @@ try {
             }
         }
         Restore-ZinkDefaultPrinter $default
+        & (Join-Path $PSScriptRoot 'Install-SelectTray.ps1') -NativeDirectory $files.Native
     } catch {
         $failure = $_
         try {

@@ -3,6 +3,7 @@
 import argparse
 import json
 import os
+import socket
 import subprocess
 import time
 import uuid
@@ -38,16 +39,47 @@ def validate(root, queue, service, port, output, *, bridge_pid=None):
         command("lpstat", "-v", queue).strip() == f"device for {queue}: {uri}",
         "CUPS queue does not target the expected local capture service",
     )
-    pid = bridge_pid or int(
-        command("systemctl", "--user", "show", service, "--property=MainPID", "--value")
-    )
-    argv = (Path("/proc") / str(pid) / "cmdline").read_bytes().split(b"\0")
-    require(
-        len(argv) >= 7
-        and argv[2] == str(root / "config.json").encode()
-        and argv[6] == str(port).encode(),
-        "Running service does not use the capture configuration",
-    )
+
+    def matches_bridge(pid):
+        if not pid:
+            return False
+        try:
+            arguments = (Path("/proc") / str(pid) / "cmdline").read_bytes().split(b"\0")
+        except FileNotFoundError:
+            return False
+        return (
+            len(arguments) >= 7
+            and arguments[2] == os.fsencode(root / "config.json")
+            and arguments[6] == str(port).encode()
+        )
+
+    if bridge_pid is None:
+        # Wake a dormant capture bridge before checking the worker configuration.
+        with socket.create_connection(("127.0.0.1", port), timeout=2):
+            deadline = time.monotonic() + 10
+            while True:
+                pid = int(
+                    command(
+                        "systemctl",
+                        "--user",
+                        "show",
+                        service,
+                        "--property=MainPID",
+                        "--value",
+                    )
+                )
+                if matches_bridge(pid):
+                    break
+                if time.monotonic() >= deadline:
+                    raise ValueError(
+                        "Capture service did not start with the expected configuration"
+                    )
+                time.sleep(0.1)
+    else:
+        require(
+            matches_bridge(bridge_pid),
+            "Running service does not use the capture configuration",
+        )
     require(
         not command("lpstat", "-W", "not-completed", "-o", queue).strip(),
         "CUPS capture queue must be idle",

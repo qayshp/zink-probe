@@ -1,6 +1,6 @@
 # Path to a Select driver for macOS, Linux and Windows
 
-Updated 2026-12-01. The [portable job engine and simulator](PORTABLE_JOB_ENGINE.md)
+Updated 2026-12-02. The [portable job engine and simulator](PORTABLE_JOB_ENGINE.md)
 are implemented with three-OS CI. One Select has physical communication evidence
 on macOS and two successful calibration sheets, CAL-02 and CAL-03.
 One [Windows queue photo](examples/windows-print-queue/FIRST_PRINT.md) has now
@@ -116,6 +116,16 @@ activation. macOS now has a per-user service and capture installer. Temporary
 Borderless and Preserve edges queues passed through system CUPS with `lp`.
 Print-dialog control visibility and failure status in everyday applications
 remain unverified. [Clean-install results and remaining checks](DESKTOP_RELEASE_VALIDATION.md)
+
+Development builds have one [Windows notification-area control](WINDOWS_PRINT_QUEUE.md#using-the-tray-icon)
+for all local Select queues, with a windowless bridge per queue. macOS launchd
+and Linux systemd can [wake a capture bridge when its local port receives a request](POSIX_PRINT_QUEUE.md#run-a-capture-queue-on-demand).
+Windows still starts its per-queue listeners at sign-in. The next Windows
+on-demand experiment is a 24H2+ packaged virtual printer with static 58 × 87 mm
+capabilities. Check that the OS can activate a dormant capture task from an
+ordinary app, render one page, preserve its layout, and write one private
+receipt across restart before connecting it to the live engine.
+[Microsoft virtual printer workflow](https://learn.microsoft.com/en-us/windows-hardware/drivers/devapps/print-support-app-v4-design-guide)
 
 The next desktop work is a clean Windows setup and signed-in update check,
 Mac print-dialog acceptance and packaging, and a Linux failure-status check

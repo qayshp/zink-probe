@@ -49,12 +49,14 @@ builds, `-NativeDirectory` and `-Wheel` can point to matching unpackaged files.
 
 Setup creates **HP Sprocket Select (capture)** using **Microsoft IPP Class
 Driver**. The queue listens on `127.0.0.1:8631` through the bridge's per-user
-logon task. The window can be closed once setup finishes.
+logon task. You can close the PowerShell setup window. Current development
+builds provide one notification-area icon for all installed queues. The
+published `v0.1.0rc1` bundle still uses console windows.
 
 If PowerShell refuses to load the installer, run `Get-ExecutionPolicy` and
 `Get-ExecutionPolicy -List` in that session. An effective policy of
 `Restricted` blocks script files, including `-Preflight` and `-PlanOnly`.
-The RC1 installer is unsigned. If your policy blocks it, you can still
+The RC1 and development setup scripts are unsigned. If your policy blocks it, you can still
 prepare photos and run simulated jobs with the standalone CLI. Use your
 organization's approved installation process for queue setup.
 [Standalone CLI setup](WINDOWS_ADAPTER.md#installation-and-read-only-use) · [Microsoft PowerShell execution policies](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_execution_policies)
@@ -116,6 +118,58 @@ records carry forward when you remove and reinstall a queue using the same
 profile and options. For custom ports, pass `-Port` consistently to setup,
 validation and removal. If the capture port is custom, also pass it as
 `-CapturePort` when enabling Live. Setup submits no print job.
+
+## Using the tray icon
+
+Print from **File → Print** as usual. To see both queues, click the printer
+icon near the Windows clock. Check **Show hidden icons** if it is tucked away.
+On Surface the two entries are **Borderless - Print** for physical output
+and **Preserve edges - Capture only** for local previews. Opening the menu
+or inspecting a queue submits no job. The menu lists the layouts and modes you actually
+installed, so its entries may differ. Click a queue's **Open print queue** to
+see jobs in Windows, or **Printers & scanners** for settings.
+
+**Quit tray icon** closes the menu app. Queues continue accepting jobs. The
+icon starts again at your next sign-in. To bring it back sooner, run
+`Install-SelectTray.ps1` again from the new setup bundle under the same account.
+The icon reports the state of each **bridge**. A stopped bridge has a **Start
+bridge and process queued jobs** action. Starting a live bridge can process
+work already waiting in Windows. The icon does not poll the Bluetooth printer.
+
+The current Windows IPP setup starts a small, windowless listener at sign-in
+for each installed queue. Windows contacts that listener to get capabilities,
+status and to deliver a job. The image and Bluetooth worker starts when a job
+arrives.
+
+Windows 11 24H2 introduced a second route. A packaged Print Support App can
+declare both virtual queues and Windows can start its background task for
+each print job. Adopting that route would require a new queue package, a
+renderer for the document Windows hands it, and verification of the handoff
+to the paired Select and its existing job journal. The current release path
+uses the proven IPP queues. [Microsoft virtual printer design guide](https://learn.microsoft.com/en-us/windows-hardware/drivers/devapps/print-support-app-v4-design-guide) · [Windows version requirements](https://learn.microsoft.com/en-us/uwp/api/windows.graphics.printing.workflow.printworkflowvirtualprintersession)
+
+### Upgrade existing console-window queues
+
+Use a development **zink-windows-setup-x64** bundle that includes
+`Update-SelectBridgeWindow.ps1`. Open PowerShell under the Windows account
+that installed the queues. Add the shared icon, then inspect the bridge tasks.
+
+```powershell
+.\Install-SelectTray.ps1
+Get-ScheduledTask -TaskPath '\' -TaskName 'ZinkProbe-Select*' | Select-Object TaskName, State
+.\Update-SelectBridgeWindow.ps1 -TaskName 'ZinkProbe-Select' -PlanOnly
+.\Update-SelectBridgeWindow.ps1 -TaskName 'ZinkProbe-Select-PreserveEdges' -PlanOnly
+```
+
+These two names match the original Surface setup, including its older live
+Borderless task. A newer live installation has a task ending in `-Live`. Use
+the names reported on your computer and pass your original `-Root` if you
+chose a custom location. For each queue that reports `Windowless: False`,
+run the same update command without `-PlanOnly`. This stages a matching
+bridge and worker for the task's **next start** and preserves the queue, its
+port, settings and job history. A console already in use stays open to finish
+its work. The next normal sign-in picks up the change. No queue removal or
+test print is needed. [Windows task update behavior](https://learn.microsoft.com/en-us/powershell/module/scheduledtasks/set-scheduledtask)
 
 ## First physical print
 

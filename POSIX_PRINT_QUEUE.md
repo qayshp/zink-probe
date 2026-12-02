@@ -58,6 +58,23 @@ The bridge archive includes the executable, build metadata and license notices.
 The [offline checks](#offline-validation) also require the scripts from the
 desktop setup ZIP or checkout and the Python image worker.
 
+## Run a capture queue on demand
+
+Current source and matching native builds support `--on-demand` in both
+installers. Check the binary with `"$ZINK_BRIDGE" --supports-on-demand`.
+A compatible bridge prints `socket-activation-v1`. The published v0.1.0rc1
+binary predates this option. Install from the same source revision or
+matching CI artifacts to use it.
+
+The OS holds each registered queue's local listening socket. Opening a Print
+dialog that queries the printer, checking its capabilities, or submitting
+a job can wake the bridge. After about a minute of inactivity it exits when
+client connections and pending jobs have cleared. Repeated polling can keep
+it awake. The destinations remain in the print menu while the bridge sleeps.
+This works in a logged-in user session, with no project-specific tray app or
+watcher. Both installers still create capture destinations that save files
+locally. Existing installations keep their startup mode.
+
 ## Stage native bridge updates automatically
 
 Queue-package downloads are opt-in. From the source checkout or extracted

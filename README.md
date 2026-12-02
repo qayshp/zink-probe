@@ -33,6 +33,9 @@ offline capture/cancellation tests. A [Linux capture queue](LINUX_PRINT_QUEUE.md
 is installed on ColorBerry and validated through CUPS. The
 [macOS Print-dialog capture installer](MACOS_PRINT_QUEUE.md) uses
 a per-user LaunchAgent and a local CUPS queue.
+Development builds add [one Windows tray icon for all queues](WINDOWS_PRINT_QUEUE.md#using-the-tray-icon)
+and [on-demand Mac and Linux capture queues](POSIX_PRINT_QUEUE.md#run-a-capture-queue-on-demand)
+that can stay in the print menu while their bridge is asleep.
 The [release-candidate validation](DESKTOP_RELEASE_VALIDATION.md) records clean
 CLI installs, capture tests and update checks on macOS, Windows and Linux, with
 the remaining operating-system and hardware checks. The

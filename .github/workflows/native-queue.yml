@@ -45,7 +45,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential pkg-config libavahi-client-dev libjpeg-dev libpng-dev libssl-dev zlib1g-dev
+          sudo apt-get install -y build-essential pkg-config libavahi-client-dev libjpeg-dev libpng-dev libssl-dev zlib1g-dev dbus-user-session
       - name: Build private static PAPPL and libcups libraries and native bridge
         run: python native/build_posix.py --pappl-source build-pappl --cups-source build-libcups --output logs/posix-build
       - name: Package the native bridge with executable permissions
@@ -63,6 +63,17 @@ jobs:
           python -m pip install '.[images]'
           python native/smoke.py logs/posix-runtime/zink-ipp logs/posix-smoke
           python native/cancel_smoke.py logs/posix-runtime/zink-ipp logs/posix-cancel
+      - name: Exercise two Linux socket activations and idle exits
+        if: runner.os == 'Linux'
+        run: |
+          uid=$(id -u)
+          sudo systemctl start "user@$uid.service"
+          export XDG_RUNTIME_DIR="/run/user/$uid"
+          export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
+          if [[ -n "${LD_LIBRARY_PATH:-}" ]]; then
+            systemctl --user import-environment LD_LIBRARY_PATH
+          fi
+          python native/systemd_activation_smoke.py logs/posix-runtime/zink-ipp logs/systemd-activation
       - name: Upload native capture evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -73,6 +84,7 @@ jobs:
             logs/posix-build/build-info.json
             logs/posix-smoke/
             logs/posix-cancel/
+            logs/systemd-activation/
           retention-days: 14
       - name: Upload the tested native bridge
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -183,6 +195,7 @@ jobs:
         run: |
           ./native/Test-QueueLayout.ps1
           ./native/Test-CaptureRoute.ps1
+          ./native/Test-SelectTray.ps1 -TestUiLifecycle
       - name: Restore pinned dependencies and build x64 queue
         shell: pwsh
         run: |
@@ -204,6 +217,9 @@ jobs:
           New-Item -ItemType Directory -Path native-dist
           Copy-Item build-pappl/vcnet/x64/Release/*.exe native-dist
           Copy-Item build-pappl/vcnet/x64/Release/*.dll native-dist
+          $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+          & $csc /nologo /target:winexe /optimize+ /out:native-dist/zink-tray.exe /r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:Microsoft.CSharp.dll native/SelectTray.cs
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           Get-ChildItem build-pappl/vcnet/packages -Recurse -Filter *.dll | Where-Object { $_.FullName -match '\\bin\\x64\\(?:v142\\)?Release\\' } | Copy-Item -Destination native-dist
           Copy-Item build-pappl/LICENSE native-dist/PAPPL-LICENSE.txt
           Copy-Item build-pappl/NOTICE native-dist/PAPPL-NOTICE.txt
@@ -216,7 +232,7 @@ jobs:
             New-Item -ItemType Directory -Force (Split-Path $destination) | Out-Null
             Copy-Item $_.FullName $destination
           }
-          native-dist/zink-ipp.exe --version
+          native-dist/zink-ipp.exe --version | Out-Host
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $runtime = (Resolve-Path native-dist).Path
           Get-ChildItem $runtime -Recurse -File | Sort-Object FullName | ForEach-Object {
@@ -240,7 +256,7 @@ jobs:
         run: |
           New-Item -ItemType Directory -Path logs/windows-setup/wheel | Out-Null
           Copy-Item logs/windows-runtime logs/windows-setup/runtime -Recurse
-          Copy-Item native/Install-SelectQueue.ps1,native/Remove-SelectQueue.ps1,native/Validate-CaptureQueue.ps1,native/Windows-QueueCommon.ps1,native/schedule_queue_updates.py logs/windows-setup
+          Copy-Item native/Install-SelectQueue.ps1,native/Install-SelectTray.ps1,native/Update-SelectBridgeWindow.ps1,native/Remove-SelectQueue.ps1,native/Validate-CaptureQueue.ps1,native/Windows-QueueCommon.ps1,native/schedule_queue_updates.py logs/windows-setup
           python -m pip install build
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python -m build --wheel --outdir logs/windows-setup/wheel

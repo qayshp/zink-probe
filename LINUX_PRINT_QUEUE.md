@@ -82,10 +82,19 @@ lpstat -r
   --binary "$ZINK_BRIDGE" --python "$PWD/.venv/bin/python" --plan-only
 ```
 
+To start the bridge only when CUPS or an application contacts it, include
+`--on-demand` in both the planning and installation commands. This requires
+a [compatible bridge](POSIX_PRINT_QUEUE.md#run-a-capture-queue-on-demand).
+The plan shows the service and its companion socket unit. systemd enables the
+socket in the user session, starts the service on the first connection and
+keeps the port available after the bridge exits. Querying printer options in
+a print dialog can wake it. At rest, the socket should show `active (listening)`
+and the service can show `inactive (dead)`.
+
 Review the plan, then run the same command without `--plan-only`.
 The installer defaults to Preserve edges, port 8632, and
 `~/.local/share/zink-probe/preserve-edges-capture`. It creates private capture
-directories and an enabled `zink-select-preserve-edges-capture.service` under
+directories and a `zink-select-preserve-edges-capture.service` under
 `~/.config/systemd/user`. It runs as the normal user. The service requests
 `NoNewPrivileges` and allows Unix/IP socket families; its capture configuration
 contains no device address or identity. It listens only on `127.0.0.1`.
@@ -182,6 +191,13 @@ queue worker environment refused standalone automatic installation. Both
 timers were removed after the check.
 
 ## Service management and remaining work
+
+For an on-demand Preserve edges install, inspect
+`systemctl --user status zink-select-preserve-edges-capture.socket`. To
+prevent new activations while servicing an idle queue, stop the socket and
+the identically named `.service` together. Start the `.socket` to restore
+on-demand operation. An install made without `--on-demand` uses the service
+alone.
 
 ```sh
 systemctl --user status zink-select-preserve-edges-capture.service
