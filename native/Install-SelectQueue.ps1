@@ -231,6 +231,13 @@ try {
                     Assert-ZinkOwnsTask $task $layout
                     if ($task.Actions[0].Execute -ne $exe) { throw 'The task now points to a different installation.' }
                     Stop-ScheduledTask -TaskName $layout.task -TaskPath '\'
+                    # Task Scheduler can acknowledge Stop while Windows still
+                    # has this runtime's executable and DLLs mapped.
+                    $deadline = [DateTime]::UtcNow.AddSeconds(15)
+                    while (Get-CimInstance Win32_Process -Filter "Name='zink-ipp.exe'" | Where-Object ExecutablePath -EQ $exe) {
+                        if ([DateTime]::UtcNow -ge $deadline) { throw "The bridge is still exiting. Its task and runtime were retained at $runtime." }
+                        Start-Sleep -Milliseconds 200
+                    }
                     Unregister-ScheduledTask -TaskName $layout.task -TaskPath '\' -Confirm:$false
                 }
             }

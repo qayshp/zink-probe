@@ -11,7 +11,9 @@ $installer = Join-Path $SetupDirectory 'Install-SelectQueue.ps1'
 $validator = Join-Path $SetupDirectory 'Validate-CaptureQueue.ps1'
 $remover = Join-Path $SetupDirectory 'Remove-SelectQueue.ps1'
 $migrate = Join-Path $SetupDirectory 'Update-SelectBridgeWindow.ps1'
-$root = Join-Path $env:TEMP ('zink-setup-test-' + [guid]::NewGuid().ToString('N'))
+# The host can expose TEMP as an 8.3 alias. Use the same canonical path that
+# setup writes to the task, including when verifying its quoted arguments.
+$root = [IO.Path]::GetFullPath((Join-Path $env:TEMP ('zink-setup-test-' + [guid]::NewGuid().ToString('N'))))
 $portProbe = New-Object Net.Sockets.TcpListener([Net.IPAddress]::Loopback, 0)
 try {
     $portProbe.Start()
@@ -61,6 +63,7 @@ try {
     }
     Assert-Unregistered
     if (!(Test-Path -LiteralPath (Join-Path $layout.data 'config.json'))) { throw 'Rollback removed retained capture data.' }
+    if (@(Get-ChildItem -LiteralPath (Join-Path $layout.data 'runtime') -Directory).Count) { throw 'Rollback left its staged runtime behind.' }
 
     # A disposable, unsigned console-subsystem copy stands in for an older
     # deployment. Both binaries retain mainCRTStartup and the same CLI.
@@ -82,7 +85,15 @@ try {
     $receiptHash = (Get-FileHash -LiteralPath $receipt.Receipt).Hash
     $oldExe = (Get-ScheduledTask -TaskName $layout.task -TaskPath '\').Actions[0].Execute
     $oldProcess = Get-ZinkListener $layout $oldExe
-    if (!$oldProcess) { throw 'The console fixture must own the queue before migration.' }
+    if (!$oldProcess) {
+        $listeners = @(Get-NetTCPConnection -State Listen -LocalPort $layout.port -ErrorAction SilentlyContinue)
+        foreach ($listener in $listeners) {
+            $ownerProcess = Get-CimInstance Win32_Process -Filter "ProcessId = $($listener.OwningProcess)"
+            Write-Warning "Listener $($listener.LocalAddress):$($listener.LocalPort) belongs to PID $($listener.OwningProcess), executable '$($ownerProcess.ExecutablePath)'."
+            if ($ownerProcess.Name -eq 'zink-ipp.exe') { Write-Warning "Synthetic bridge arguments: $($ownerProcess.CommandLine)" }
+        }
+        throw "The console fixture must own port $($layout.port) before migration. Expected '$oldExe' with data at '$($layout.data)'; found $($listeners.Count) listeners."
+    }
     & $migrate -TaskName $layout.task -Root $root -PlanOnly
     if ((Get-ScheduledTask -TaskName $layout.task -TaskPath '\').Actions[0].Execute -ne $oldExe) { throw 'Plan changed the bridge task.' }
     & $migrate -TaskName $layout.task -Root $root -Python $python
