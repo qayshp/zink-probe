@@ -124,7 +124,10 @@ Windows still starts its per-queue listeners at sign-in. The next Windows
 on-demand experiment is a 24H2+ packaged virtual printer with static 58 × 87 mm
 capabilities. Check that the OS can activate a dormant capture task from an
 ordinary app, render one page, preserve its layout, and write one private
-receipt across restart before connecting it to the live engine.
+receipt across restart before connecting it to the live engine. A read-only
+check on ARM64 Surface (build 26300.10075) found the job trigger, virtual printer
+session and RFCOMM APIs. Track capture and package validation in
+[issue #10](https://github.com/qayshp/zink-probe/issues/10).
 [Microsoft virtual printer workflow](https://learn.microsoft.com/en-us/windows-hardware/drivers/devapps/print-support-app-v4-design-guide)
 
 The next desktop work is a clean Windows setup and signed-in update check,

@@ -218,7 +218,9 @@ jobs:
           Copy-Item build-pappl/vcnet/x64/Release/*.exe native-dist
           Copy-Item build-pappl/vcnet/x64/Release/*.dll native-dist
           $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
-          & $csc /nologo /target:winexe /optimize+ /out:native-dist/zink-tray.exe /r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:Microsoft.CSharp.dll native/SelectTray.cs
+          $traySource = (Get-Item -LiteralPath 'native/SelectTray.cs').FullName
+          $trayExe = Join-Path (Get-Item -LiteralPath 'native-dist').FullName 'zink-tray.exe'
+          & $csc /nologo /target:winexe /optimize+ "/out:$trayExe" /r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:Microsoft.CSharp.dll $traySource
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           Get-ChildItem build-pappl/vcnet/packages -Recurse -Filter *.dll | Where-Object { $_.FullName -match '\\bin\\x64\\(?:v142\\)?Release\\' } | Copy-Item -Destination native-dist
           Copy-Item build-pappl/LICENSE native-dist/PAPPL-LICENSE.txt
