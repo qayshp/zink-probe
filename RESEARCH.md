@@ -27,6 +27,12 @@ identifies tag 13 as the app's setup-version marker, establishes the app's
 "First Print" label for BornOnDate, and records the operator-confirmed ten loaded
 sheets and completed orange-card calibration. This follow-up made no device requests.
 
+Two later experiments used the same Android build. The
+[renderer harness](ANDROID_RUNTIME.md) measured image preparation, and the
+[official app Share test](ANDROID_SHARING.md) verified photo handoff after
+one-time terms acceptance. The Share result informs the decision to defer an
+Android app for Zink Probe.
+
 The operator later authorized non-print setting changes. See
 [SETTINGS_RESEARCH.md](SETTINGS_RESEARCH.md) for physically verified sleep/LED
 round trips with restoration and additional APK image-processing findings.

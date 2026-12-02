@@ -3,7 +3,10 @@
 Use the [first-print guide](FIRST_PRINT.md) to choose a platform and start
 with a preview or capture. Published release candidates and stable releases
 appear on the [Releases page](https://github.com/qayshp/zink-probe/releases).
-GitHub Actions also carries temporary development builds.
+The first published candidate is [v0.1.0rc1](https://github.com/qayshp/zink-probe/releases/tag/v0.1.0rc1).
+Its [clean-install validation](DESKTOP_RELEASE_VALIDATION.md) records what was
+exercised on macOS, Surface and ColorBerry. GitHub Actions also carries temporary
+development builds.
 
 ## Choose your files
 
@@ -11,7 +14,7 @@ GitHub Actions also carries temporary development builds.
 | --- | --- |
 | Desktop CLI for previews, status and printing | Install the portable `zink_probe-X.Y.Z-py3-none-any.whl` for Python 3.11 or later. |
 | Windows File → Print setup | Extract `zink-windows-setup-x64.zip`. It includes the installer, bridge, DLLs, validator and wheel. Start in capture mode. |
-| macOS or Linux capture queue | Get the wheel, the matching `zink-ipp-*.tar.gz` and the setup scripts. Match the OS and CPU in the [native build guide](POSIX_PRINT_QUEUE.md#use-a-ci-build). Debian 12 ARM64 has a separate archive. |
+| macOS or Linux capture queue | Get the wheel, the matching `zink-ipp-*.tar.gz` and `zink-desktop-setup-vX.Y.Z.zip` from the same release. Match the OS and CPU in the [native build guide](POSIX_PRINT_QUEUE.md#use-a-published-bridge-build). Debian 12 ARM64 has a separate archive. |
 
 For development builds, use [Portable core](https://github.com/qayshp/zink-probe/actions/workflows/ci.yml)
 and [Native IPP queue](https://github.com/qayshp/zink-probe/actions/workflows/native-queue.yml)
@@ -52,6 +55,15 @@ contacts no printer. The Mac bridge uses Homebrew `jpeg-turbo`, `libpng` and
 `openssl@3`. The Linux bridge uses the distribution's shared libraries. Its
 CUPS path also needs the distribution's CUPS and raster filters. The Windows
 setup includes dependency DLLs and needs the Microsoft IPP Class Driver.
+
+## Receive desktop updates
+
+Use the [desktop update guide](UNIFIED_CLI.md#desktop-updates) to opt in to daily
+checks. The CLI can install updates within a standalone environment. Queue
+updates stage the matching native archive or Windows setup ZIP for manual
+installation while idle. A candidate such as `v0.1.0rc1` requires the candidate
+channel. The [iPhone update procedure](ios/README.md#update-the-iphone-app) uses
+Xcode. For Android, see the [official-app workflow and project scope](ANDROID_SHARING.md).
 
 ## Stage a version as a maintainer
 

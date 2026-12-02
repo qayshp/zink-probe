@@ -6,8 +6,11 @@ the selected printer. A successful `zink status` verifies the connection and the
 identity. The [unified CLI](UNIFIED_CLI.md#real-job-workflow) provides direct
 submission separately. Two historical Linux checks passed, and a later
 unified CLI check timed out before exchanging protocol frames. Physical
-printing on Linux remains unverified. [Recorded Linux adapter checks](experiments/linux-adapter/README.md)
-· [Unified CLI validation](experiments/unified-cli/README.md#read-only-physical-checks)
+printing on Linux remains unverified. The RC1 clean-install captures on
+ColorBerry exercised the local print pipeline without Bluetooth.
+[Recorded Linux adapter checks](experiments/linux-adapter/README.md) ·
+[Unified CLI validation](experiments/unified-cli/README.md#read-only-physical-checks) ·
+[ColorBerry RC1 capture](LINUX_PRINT_QUEUE.md#clean-install-check-with-v010rc1)
 
 ## Install and check
 
@@ -21,12 +24,13 @@ socket constants.
 python3 --version
 python3 -c 'import socket; raise SystemExit(0 if all(hasattr(socket, name) for name in ("AF_BLUETOOTH", "BTPROTO_RFCOMM")) else "This Python lacks Linux RFCOMM socket support")'
 python3 -m venv .venv
-.venv/bin/python -m pip install '.[linux]'
+.venv/bin/python -m pip install './zink_probe-0.1.0rc1-py3-none-any.whl[linux]'
 ```
 
-Run the install command from the checkout, or install the downloaded
-`.whl[linux]` in that environment. Use `[images,linux]` if you also want to
-prepare photos or use the unified CLI to submit them.
+Run the install command beside the downloaded wheel and use its actual
+filename. From a source checkout use `pip install '.[linux]'` in that
+environment. Use `[images,linux]` to prepare photos or submit them through
+the unified CLI. [Desktop downloads](DOWNLOADS.md)
 
 Wake the Select and pair it in your Linux Bluetooth manager. If an unpaired
 entry disappears before pairing completes, keep discovery open while pairing.

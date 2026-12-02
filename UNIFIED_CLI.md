@@ -183,6 +183,19 @@ current CLI version and whether a newer matching asset is available. The
 download verifies the asset size and SHA-256 from GitHub before saving it.
 The destination must already exist. [GitHub release asset metadata](https://docs.github.com/en/rest/releases/assets)
 
+Desktop update schedules are opt-in and per user. The standalone CLI can
+install its own update. Print-dialog queues stage a verified package for
+manual installation while idle. Both use the same release channels.
+
+| Platform | Daily schedule | Package staged for the Print-dialog queue |
+| --- | --- | --- |
+| macOS | `launchd` LaunchAgent in the logged-in user's session | Matching macOS native bridge archive |
+| Windows | Task Scheduler runs windowless `pythonw.exe` in the signed-in user's session | Complete Windows setup ZIP |
+| Linux | `systemd` user timer | Matching Linux native bridge archive, including the Debian 12 ARM64 build |
+
+See [RC1 clean-install validation](DESKTOP_RELEASE_VALIDATION.md) for the
+tested hosts and the remaining Windows scheduler checks.
+
 ```sh
 zink update check
 zink update download .
@@ -218,6 +231,9 @@ queue-managed installs use their own installation path.
 
 To stop automatic CLI updates, run `python -m zink_probe.unified_cli update
 auto disable` and `python native/schedule_queue_updates.py disable --target cli`.
+On Windows RC1, the first command turns off automatic CLI installation even if
+the second leaves the task registered. See the [Windows scheduler ownership
+note](DESKTOP_RELEASE_VALIDATION.md#remaining-checks).
 
 ### Automatic downloads for Print-dialog queues
 
@@ -227,10 +243,12 @@ package. This downloads it to a separate directory for later maintenance.
 Apply a native update during an idle window using the appropriate queue guide.
 
 To download the native IPP bridge for the current macOS, Linux, or Windows host,
-use `zink update download . --target queue`. Add `--installed-version X.Y.Z`
-when the installed queue package's release version is known. This saves the
-archive for inspection and an idle maintenance window. Queue registration,
-services, and saved jobs are untouched by the update command. See the
+use `zink update download . --target queue`. On Windows, the complete setup
+archive can be requested with `--target windows-setup`, as used by the scheduler.
+Add `--installed-version X.Y.Z` when the installed queue package's release
+version is known. This saves the archive for inspection and an idle maintenance
+window. Queue registration, services, and saved jobs are untouched by the
+update command. See the
 [macOS/Linux queue guide](POSIX_PRINT_QUEUE.md) and [Windows queue guide](WINDOWS_PRINT_QUEUE.md).
 
 The updater selects the Debian 12 archive on matching Linux ARM64 hosts.

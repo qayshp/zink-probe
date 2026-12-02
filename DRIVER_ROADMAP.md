@@ -1,13 +1,16 @@
 # Path to a Select driver for macOS, Linux and Windows
 
-Updated 2026-10-26. The [portable job engine and simulator](PORTABLE_JOB_ENGINE.md)
+Updated 2026-12-01. The [portable job engine and simulator](PORTABLE_JOB_ENGINE.md)
 are implemented with three-OS CI. One Select has physical communication evidence
 on macOS and two successful calibration sheets, CAL-02 and CAL-03.
 One [Windows queue photo](examples/windows-print-queue/FIRST_PRINT.md) has now
 printed through the portable engine at quality 100 / 4:4:4. Linux physical
 printing remains unvalidated. The original diagnostic CLI is gated
 to macOS; its RFCOMM implementation uses PyObjC/IOBluetooth and pumps the native
-run loop. Family-wide compatibility remains outside the first shipping target.
+run loop. The first [desktop release candidate](https://github.com/qayshp/zink-probe/releases/tag/v0.1.0rc1)
+has [paperless clean-install, capture and update evidence](DESKTOP_RELEASE_VALIDATION.md)
+on the Mac, Surface and ColorBerry. Family-wide compatibility remains outside
+the first shipping target.
 
 The new engine's [macOS adapter](experiments/macos-adapter/README.md) is implemented
 and validated with read-only identity/status/capability/configuration/counter
@@ -106,15 +109,33 @@ private PAPPL/libcups builds without replacing system CUPS libraries. ColorBerry
 subsequently became reachable and now has an ARM64 build, user service and
 [capture-only CUPS queue](LINUX_PRINT_QUEUE.md). Actual PDF spooler captures,
 two-page rejection and idle-service restart checks passed without Bluetooth.
-CUPS nevertheless reports the rejected job as completed; resolving that mismatch
-is required before live Linux activation. macOS service/queue installation and
-desktop-application UI validation remain outstanding.
+The earlier system CUPS route could report rejection as completion. RC1's
+private CUPS test showed the expected canceled outcome, and the existing
+system queue still needs a separate acceptance check before Linux live
+activation. macOS now has a per-user service and capture installer. Temporary
+Borderless and Preserve edges queues passed through system CUPS with `lp`.
+Print-dialog control visibility and failure status in everyday applications
+remain unverified. [Clean-install results and remaining checks](DESKTOP_RELEASE_VALIDATION.md)
 
-CAL-03 has printed at quality 100 / 4:4:4 with B / TWO leading. Appearance analysis
-can proceed separately. With all three adapters' read-only hardware milestones
-complete and the unified CLI implemented, the next software steps are queue
-packaging and native macOS/Linux installation, followed by portable discovery
-and friendlier printer profiles. Existing simulated jobs cover transfer and failure behavior
-without paper. Printing through each new adapter/engine remains a separately
-authorized physical acceptance test; do not spend a sheet as an implicit part of
-discovery, packaging or CI.
+The next desktop work is a clean Windows setup and signed-in update check,
+Mac print-dialog acceptance and packaging, and a Linux failure-status check
+through the installed queue. Windows and Linux already have read-only CLI
+enrollment. Simulated jobs cover transfer and failure behavior without paper.
+Physical acceptance for another print path remains a separately authorized test.
+
+## Mobile scope
+
+The development-signed [iPhone app and Share extension](ios/README.md) address
+the unreliable official iPhone handoff and have one user-reported physical print
+over External Accessory. The separate BLE Pilot has hardware preflight and
+simulated submission evidence. A BLE paper test remains open.
+
+Android stays a research platform. The official Sprocket app has a Share target
+that opened actual photo previews twice after normal terms acceptance, even from
+a fresh process while offline. OpenZinkBooth also lists Select support for users
+who prefer an open-source workflow from inside the app. Given those options,
+desktop setup and iPhone reliability offer more value than building and
+maintaining an Android app today. Revisit if Android users encounter a
+reproducible handoff or printing gap, or request a specific feature such as
+Preserve edges in an independent Android Share target.
+[Android test and alternatives](ANDROID_SHARING.md)

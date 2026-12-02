@@ -51,11 +51,13 @@ Setup creates **HP Sprocket Select (capture)** using **Microsoft IPP Class
 Driver**. The queue listens on `127.0.0.1:8631` through the bridge's per-user
 logon task. The window can be closed once setup finishes.
 
-If PowerShell reports that the downloaded script is unsigned, check your
-policy with `Get-ExecutionPolicy`. For `RemoteSigned`, Microsoft documents
-reviewing the downloaded scripts before using the ZIP's **Properties →
-Unblock** control and extracting it again. Follow your organization's signing
-policy on managed computers. [Microsoft PowerShell signing guide](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_signing#run-unsigned-scripts-using-the-remotesigned-policy)
+If PowerShell refuses to load the installer, run `Get-ExecutionPolicy` and
+`Get-ExecutionPolicy -List` in that session. An effective policy of
+`Restricted` blocks script files, including `-Preflight` and `-PlanOnly`.
+The RC1 installer is unsigned. If your policy blocks it, you can still
+prepare photos and run simulated jobs with the standalone CLI. Use your
+organization's approved installation process for queue setup.
+[Standalone CLI setup](WINDOWS_ADAPTER.md#installation-and-read-only-use) · [Microsoft PowerShell execution policies](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_execution_policies)
 
 ### 3. Preview a single captured page
 
@@ -185,6 +187,26 @@ does not require a firewall exception, and does not change the default printer.
   possible transfer. Claims protect this installation's journal, not independent
   computers or unrelated CLI journals.
 
+### Surface clean-install results for `v0.1.0rc1`
+
+The published bundle passed archive and runtime checksum checks on ARM64
+Surface. A fresh virtual environment with native Python 3.12.10 and Pillow
+installed the included wheel, created a Preserve Edges preview, and completed
+one simulated job with an exact payload match. The x64 bridge captured
+synthetic jobs directly over an isolated loopback connection in both layouts
+at Normal and High quality. Capture produced four local jobs, rejected a
+two-copy request, and opened zero Bluetooth connections.
+
+The Surface session showed `Undefined` at each named execution-policy scope
+and an effective `Restricted` policy. The unsigned installer had no
+`Zone.Identifier` stream. Preflight for both layouts and the dry-run plan
+stopped before setup ran. Read-only inspection of the existing Preserve Edges
+capture queue confirmed the private Microsoft IPP Class Driver route to
+`127.0.0.1:8632`, zero pending jobs, and zero listeners on that port. The
+direct loopback test exercised the bridge without submitting a job through
+the Windows spooler. The existing queues and default printer matched the
+baseline afterward, and the test consumed zero sheets.
+
 ## Optional Preserve edges queue
 
 Add `-PreparationMode PreserveEdges` to the installer arguments to create a
@@ -255,8 +277,13 @@ if ownership differs. Check the existing task before planning a migration.
 ## Stage Windows setup updates automatically
 
 Run the update helper from the extracted setup bundle with a virtual
-environment containing this project’s wheel. The opt-in task runs daily as
-your current user. The candidate channel includes prereleases.
+environment containing this project's wheel. The daily, opt-in task launches
+the environment's `pythonw.exe` as the installing user with limited
+privileges, while that user has an interactive Windows session. The candidate
+channel includes prereleases. [Microsoft Task Scheduler logon types](https://learn.microsoft.com/en-us/windows/win32/taskschd/principal-logontype)
+
+With RC1, use a manual update check if you want to avoid registering a
+schedule. Surface reproduced a task removal issue described below.
 
 ```powershell
 .\.venv\Scripts\python.exe .\schedule_queue_updates.py enable --channel candidate
@@ -268,8 +295,25 @@ Pass `--installed-version` if you know the currently installed setup version.
 The helper verifies and saves the complete Windows setup archive in the
 reported data directory’s `staged/<version>` folder. `status` displays the
 last result, and `run` checks immediately. Apply staged setup through the
-normal installer during an idle maintenance window. `disable` removes the
-update-only task and keeps the staged archives.
+normal installer during an idle maintenance window. When its ownership check
+passes, `disable` removes the update-only task and keeps the staged archives.
+
+**RC1 results on Surface.** A direct queue update check downloaded the
+published Windows setup ZIP, and a repeat verified the staged copy and
+reported `already_staged`. The standalone CLI updater recorded `up_to_date`
+when invoked directly through `python.exe` and windowless `pythonw.exe`.
+A temporary task for the standalone CLI registered with the expected command
+and reported a fresh run time and exit code 0. The environment recorded zero
+update attempts in that test. Surface had no interactive session for the
+test account, so scheduled update execution remains unverified there.
+
+**RC1 task removal.** Windows returned a short account name for the temporary
+task's principal. The name resolved to the correct security identifier (SID).
+`disable --target cli` compared the raw name against the qualified name or SID
+and refused removal. The test removed its temporary task after checking its
+name, command, and resolved SID. For a manual queue update without a schedule,
+use `update check` or `update download` with `--target windows-setup` and
+`--channel candidate` in the standalone CLI. [CLI update commands](UNIFIED_CLI.md#desktop-updates)
 
 ## Implementation and reproducibility
 

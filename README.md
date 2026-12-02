@@ -4,6 +4,8 @@
 The guide covers Windows File → Print, the macOS and Linux command line, and
 the development-signed iPhone Share workflow. It explains which paths have
 produced a sheet and which have been tested through capture or simulation.
+Start desktop installs with the [published release candidate](https://github.com/qayshp/zink-probe/releases/tag/v0.1.0rc1)
+and the [downloads guide](DOWNLOADS.md).
 
 ## Project status
 
@@ -31,20 +33,24 @@ offline capture/cancellation tests. A [Linux capture queue](LINUX_PRINT_QUEUE.md
 is installed on ColorBerry and validated through CUPS. The
 [macOS Print-dialog capture installer](MACOS_PRINT_QUEUE.md) uses
 a per-user LaunchAgent and a local CUPS queue.
-The [macOS integration proposal](MACOS_INTEGRATION_PLAN.md) defines capture-first
-system-queue validation, quiet user-service operation, stable Bluetooth permission
-identity, packaging and later separately authorized physical acceptance.
+The [release-candidate validation](DESKTOP_RELEASE_VALIDATION.md) records clean
+CLI installs, capture tests and update checks on macOS, Windows and Linux, with
+the remaining operating-system and hardware checks. The
+[macOS integration plan](MACOS_INTEGRATION_PLAN.md) tracks application-level print
+tests, packaging, Bluetooth permissions and physical acceptance.
 
 The [offline image-preparation API and CLI](IMAGE_PREPARATION.md) handle EXIF
 orientation, ICC-to-sRGB conversion, centered layout previews and JPEG quality /
 chroma sampling. They require no Bluetooth dependencies and are tested in the
 same three-platform CI matrix. See the [committed preview example](examples/image-preparation/README.md).
 
-This is a separate project because the reference HP implementation is an Android
-photo-booth app, while the eventual goal here is a reusable desktop printer backend
-and a shared PAPPL queue frontend. Xiaomi and Canon use different protocols. Their drivers
-are references, not dependencies. The parent `zink` directory holds those independent
-repositories; this repository owns only `zink-probe`.
+The project provides a reusable desktop printer backend and a shared PAPPL queue
+frontend, alongside a development-signed iPhone app. Android remains a research
+platform. The official Android Sprocket app opened a shared photo in its print
+preview on two cold starts after accepting the terms once. That result gives us
+little reason to maintain an Android app for the same workflow today. See the
+[Android test and decision](ANDROID_SHARING.md). The Xiaomi and Canon repositories
+in the parent directory use different protocols and serve as references.
 
 ## GitHub Actions builds
 
@@ -83,10 +89,11 @@ The experimental BLE Pilot also has a separate simulator download.
 [iOS build runs](https://github.com/qayshp/zink-probe/actions/workflows/ios-probe.yml) ·
 [iOS targets and local signing](ios/README.md)
 
-On desktop, `zink update check` checks the stable release channel. Use
-`--channel candidate` to include prereleases. Automatic updates for a
-standalone CLI environment and automatic staging for Print-dialog queue
-packages are opt-in. See the [desktop update guide](UNIFIED_CLI.md#desktop-updates).
+Desktop updates are opt-in. A standalone CLI can install an update automatically.
+Print-dialog queues can download and verify the platform package for later manual
+installation. Use `--channel candidate` to include prereleases. The iPhone app and
+its Share extension are updated together through Xcode. [Desktop update guide](UNIFIED_CLI.md#desktop-updates) ·
+[iPhone update guide](ios/README.md#update-the-iphone-app)
 
 ## Offline image preparation
 
@@ -378,8 +385,8 @@ Known limits:
   calls have OS-controlled blocking; `--timeout` bounds response waits, not those
   native calls. There is no claim of a global hard timeout.
 - Ordinary diagnostics do not print. The portable job engine has no automatic
-  reconnection or mutation retry. Native adapters and the unified CLI are implemented;
-  physical print acceptance through those adapters and PAPPL integration remain later work.
+  reconnection or mutation retry. The Windows Borderless queue has produced a
+  physical print. A physical print from the macOS or Linux queue remains unverified.
 - Optional unsupported identity tags are reported individually. Unknown fields,
   invalid framing, and truncated data fail explicitly rather than guessing.
 

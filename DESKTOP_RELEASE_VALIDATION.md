@@ -1,0 +1,36 @@
+# Desktop release candidate validation
+
+The [published `v0.1.0rc1` candidate](https://github.com/qayshp/zink-probe/releases/tag/v0.1.0rc1)
+was tested from clean environments on December 1, 2026. The release manifest
+identifies commit `63f7ba2aa2ca9e0eb3652211dc85e6ce52a782ca`. The downloads used
+for each host were checked against the published size and SHA-256. We used
+synthetic pages and capture-only configurations, preserved the existing queues
+and defaults, and removed the temporary services, queues and update schedules.
+No jobs reached the physical printer.
+
+| Host | Clean install and capture | Update check |
+| --- | --- | --- |
+| macOS 27.2.1, Apple Silicon / Python 3.14.8 | The installed wheel prepared a safe-area preview and ran a simulated job with an exact payload match. Two temporary queues captured Borderless and Preserve edges through the system CUPS spooler using `lp`. Each completed once and produced a 768 × 1152 JPEG at 4:4:4 with High quality. Restarting the idle Preserve edges LaunchAgent preserved the receipt and preview without replay. | A temporary CLI LaunchAgent found RC1 current and throttled the immediate repeat. A separate LaunchAgent staged and verified the Apple Silicon queue archive using an older-version test value. The repeat reported `already_staged`. |
+| Surface, Windows 11 ARM64 / Python 3.12.10 | The published Windows bundle's wheel and x64 bridge passed offline preparation, simulated submission, and private loopback IPP capture for both layouts at Normal and High quality. The bridge rejected two copies. | The standalone updater ran when invoked directly with both `python.exe` and `pythonw.exe`. The queue updater verified and staged the full Windows setup ZIP and reported `already_staged` on repeat. A temporary scheduled task registered, but the account had no interactive session for the test, so scheduled execution remains unverified. |
+| ColorBerry, Debian 12 ARM64 / Python 3.11.2 | The installed wheel passed preparation and simulation. The native bridge captured both layouts. A private CUPS instance accepted portrait and landscape single-page jobs. CUPS reported the two-page job canceled and PAPPL reported it aborted, with no extra worker or JPEG. | Temporary systemd user timers exercised both update paths. The CLI installed RC1 from a synthetic older version and throttled the repeat. The queue updater verified and staged the Debian 12 ARM64 archive. |
+
+## Remaining checks
+
+- **macOS.** The system-queue test used `lp`. Print-dialog media and quality
+  controls in ordinary apps, system-spooler failure and cancellation, the
+  packaged Bluetooth permission path, and a physical print through the queue
+  remain unverified. [macOS integration plan](MACOS_INTEGRATION_PLAN.md)
+- **Windows.** Surface's `Restricted` PowerShell policy blocked the installer
+  plan and preflight. This run left that policy and the existing queue in place.
+  The RC1 direct IPP test used a private listener. The earlier
+  [Windows spooler and paper test](examples/windows-print-queue/FIRST_PRINT.md)
+  remains separate evidence. RC1 also rejected removal of its own update task
+  when Windows returned the same account under a different name format. The
+  test task was removed after verifying its ownership. [Windows queue guide](WINDOWS_PRINT_QUEUE.md)
+- **Linux.** The expected rejection status was observed in the private ColorBerry
+  spooler. The already installed queue was left in place. Physical printing and
+  the status check through the existing system queue remain separate acceptance
+  steps. [Linux queue guide](LINUX_PRINT_QUEUE.md) · [CUPS status issue](https://github.com/qayshp/zink-probe/issues/5)
+
+See the [download and setup checks](DOWNLOADS.md) and the
+[update instructions](UNIFIED_CLI.md#desktop-updates) for a fresh installation.

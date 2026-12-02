@@ -15,10 +15,10 @@ user-confirmed sheet. Physical fault and cancellation cases remain untested.
 ## Installation and read-only use
 
 Use 64-bit desktop Windows Python 3.11+ (x64 or ARM64), a working Classic
-Bluetooth radio, and an already paired Select. Install the downloaded wheel
-from the Portable core workflow into a project virtual environment. Replace
-the sample wheel path and paired printer address with your own. If you already
-installed the capture queue, you can use its Python environment instead.
+Bluetooth radio, and an already paired Select. Install the published wheel
+into a project virtual environment. Replace the sample wheel path and paired
+printer address with your own. If you already installed the capture queue, you
+can use its Python environment for read-only checks.
 [Windows package downloads and setup](WINDOWS_PRINT_QUEUE.md#1-download-and-extract-windows-setup)
 
 ```powershell
@@ -33,6 +33,13 @@ No optional Python package, vendor SDK, PyBluez build, virtual COM port or
 administrator account is needed by the adapter. The implementation uses the
 Windows system Bluetooth/Winsock DLLs and Python's socket module. The optional
 `.[images]` and `.[dev]` extras are needed only for image preparation and testing.
+
+The `v0.1.0rc1` clean installation on Surface passed its Preserve Edges
+preview, one paperless simulated job, and a direct check of the candidate
+update feed on ARM64 Python 3.12.10. Those checks used a fresh virtual
+environment and the wheel from the verified Windows setup bundle. The earlier
+Bluetooth and physical-print evidence above covers separate runs.
+[Surface setup and capture findings](WINDOWS_PRINT_QUEUE.md#surface-clean-install-results-for-v010rc1)
 
 Enrollment opens one read-only connection to the selected pairing and checks
 the Select model, Classic address and 16-byte protocol device ID. The private

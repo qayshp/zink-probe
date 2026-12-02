@@ -6,25 +6,34 @@ to attempt a physical print on Linux. The current CUPS installer configures
 capture only, and physical printing through the Linux adapter remains
 unverified.
 
-The capture path was validated on ColorBerry (Debian 12, ARM64) with a native
-build, a systemd user service, and a CUPS queue named
-**HP_Sprocket_Select_Preserve_Edges_Capture**.
+The original capture path was validated on ColorBerry (Debian 12, ARM64)
+with a native build, a systemd user service and a CUPS queue named
+**HP_Sprocket_Select_Preserve_Edges_Capture**. See the
+[captured previews and recorded validation](examples/linux-print-queue/README.md).
 
-The actual CUPS PDF → PWG raster → PAPPL → Python preparation path passed
-portrait and landscape captures at JPEG quality 100 / 4:4:4. A two-page document
-was rejected by the frontend before any worker ran. No Bluetooth session or
-physical print occurred. The default printer was not changed, and the queue is
-not shared with other machines. macOS system-queue installation remains separate.
+## Clean-install check with v0.1.0rc1
 
-See the [captured previews and recorded validation](examples/linux-print-queue/README.md).
+On ColorBerry, the published setup ZIP, portable wheel and Debian 12 ARM64
+bridge passed SHA-256 verification. A fresh Python 3.11 environment created
+a 768 × 1152 Preserve Edges preview and completed one simulated job with an
+exact payload match. Direct loopback IPP passed both layouts and two
+cancellation cases. The Linux installer plan displayed the loopback
+registration commands without writing a service.
+
+A separate unprivileged CUPS instance used a private Unix socket and one
+temporary queue. Portrait and landscape submissions completed through the
+CUPS PDF → PWG raster → PAPPL → Python path. Both captures produced High
+quality 768 × 1152 JPEGs at 4:4:4 and reported `bluetooth_opened: false`.
+The deliberately rejected two-page document had no worker receipt or JPEG.
+The temporary processes and queue were removed. The original system queue,
+its service and the CUPS default matched their pretest state.
 
 ## Important status limitation before live Linux printing
 
-The frontend recorded the two-page job as **aborted** (IPP state 8), with no
-worker claim or JPEG. However, Debian's CUPS queue reported **completed** (state
-9, reason `processing-to-stop-point`). A read-only Get-Job-Attributes request to
-CUPS confirmed this mismatch. Successful delivery to the local frontend must not
-be confused with successful processing or a physical print.
+In the original system-queue validation, the frontend recorded the two-page job
+as **aborted** (IPP state 8), with no worker claim or JPEG. The original CUPS
+queue reported **completed** (state 9, reason `processing-to-stop-point`).
+The capture receipt is the authoritative result for the worker.
 
 The [CUPS 2.4.2 IPP backend](https://github.com/OpenPrinting/cups/blob/v2.4.2/backend/ipp.c)
 can finish polling a remote aborted job and still return success. The revised
@@ -36,36 +45,36 @@ and ID. This covers explicit raster rejection before a worker runs. Continue
 to use the capture receipt for worker and asynchronous failures. Live queues
 are outside this milestone.
 
-On the Debian 12 ARM64 CI spooler, the two one-page controls both finished
-with state 9 in CUPS and PAPPL. The two-page check finished with state 7
-(canceled) in CUPS and state 8 (aborted) in PAPPL, with no new worker receipt
-or JPEG. [Debian CUPS validation](https://github.com/qayshp/zink-probe/actions/runs/46740218733)
+The rc1 bridge on ColorBerry's private CUPS instance and the Debian 12 ARM64
+CI spooler both reported state 9 in CUPS and PAPPL for the one-page captures.
+Both reported the two-page check as state 7 (canceled) in CUPS and state 8
+(aborted) in PAPPL. The previously installed system queue was outside the rc1
+test. [Debian CUPS validation](https://github.com/qayshp/zink-probe/actions/runs/46740218733)
 
 ## Install the capture queue
 
-Run from the project checkout as the user who will run the capture service.
-You need Python 3.11+ with `venv`, an active systemd user session and a running
-CUPS spooler. On Debian and Ubuntu, the spooler path uses the `cups`,
-`cups-client` and `cups-filters` packages. The [POSIX build guide](POSIX_PRINT_QUEUE.md)
-covers the native bridge, runtime dependencies and source build. Use the
-Debian 12 ARM64 archive on that host. The Ubuntu download needs a newer glibc. The
-bridge uses its own PAPPL/libcups libraries alongside the system CUPS spooler.
+Run from the extracted desktop setup ZIP or project checkout as the user who
+will run the capture service. You need Python 3.11 or newer with `venv`, an
+active systemd user session and a running CUPS spooler. On Debian and Ubuntu,
+the spooler path uses the `cups`, `cups-client` and `cups-filters` packages.
+Select the Debian 12 ARM64 archive on that host. The Ubuntu download requires
+a newer glibc. The bridge uses its own PAPPL/libcups libraries alongside the
+system CUPS spooler. [Native build and download guide](POSIX_PRINT_QUEUE.md)
 
 ### Prepare the service
 
-If you downloaded the staged setup files, first install the
-[matching wheel with the image extra](DOWNLOADS.md#check-before-installing).
-Use the `pip install '.[images]'` command below from a source checkout.
-
-Set `ZINK_BRIDGE` to the executable you checked with `--version` in the
-POSIX build guide. Use a persistent path so the service can restart after login
-or a reboot.
+Put the matching wheel beside the extracted setup ZIP's `native` directory
+and use its actual filename below. From a source checkout, use
+`pip install '.[images]'` in the same virtual environment. Set `ZINK_BRIDGE`
+to the extracted executable and keep it at a persistent path so the service
+can restart after login or a reboot. [Downloads and setup checks](DOWNLOADS.md#check-before-installing)
 
 ```sh
-ZINK_BRIDGE="$PWD/logs/native-build/zink-ipp"
+ZINK_BRIDGE="/absolute/path/to/extracted/zink-ipp"
 python3 --version
 python3 -m venv .venv
-.venv/bin/python -m pip install '.[images]'
+.venv/bin/python -m pip install './zink_probe-0.1.0rc1-py3-none-any.whl[images]'
+.venv/bin/python native/desktop_preflight.py --installed --bridge "$ZINK_BRIDGE"
 systemctl --user show-environment >/dev/null
 lpstat -r
 
@@ -143,10 +152,7 @@ the check. Use a new output directory each time.
 
 The validator requests job states explicitly from the frontend and from CUPS,
 records both, and fails if a rejection appears completed or adds a worker
-receipt. The initial development check omitted the requested job-state
-attribute and timed out after a successful portrait capture. That result was
-retained; the corrected run passed with two more captures and one rejection.
-There are three synthetic completed captures in the installed directory.
+receipt.
 
 Under the service's data directory, open `jobs/<id>/preview.png` or
 `jobs/<id>/safe-area-preview.png`. The prepared photo is `jobs/<id>/image.jpg`.
@@ -163,8 +169,17 @@ capture directory into a live configuration or replay its existing files.
 ## Keep the bridge current
 
 The optional [systemd user timer](POSIX_PRINT_QUEUE.md#stage-native-bridge-updates-automatically)
-can stage verified Linux bridge archives. It uses the same distribution and
-CPU detection as the CLI updater, including Debian 12 ARM64.
+can stage verified Linux bridge archives. Apply the staged bridge separately
+with the queue idle. To install standalone CLI updates automatically, use a
+separate virtual environment. [Standalone CLI updates](UNIFIED_CLI.md#automatic-updates-for-a-standalone-cli)
+
+In rc1 testing, two temporary systemd user timers ran the shipped native and
+CLI updater commands. The native updater downloaded the Debian 12 ARM64
+archive and reverified it on a repeat check. A disposable standalone
+environment installed the public rc1 wheel from a synthetic older version,
+recorded the result, throttled an immediate repeat and accepted opt-out. The
+queue worker environment refused standalone automatic installation. Both
+timers were removed after the check.
 
 ## Service management and remaining work
 

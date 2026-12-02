@@ -13,15 +13,22 @@ The PAPPL bridge builds on both operating systems and the tests use local IPP
 captures. The native binary alone does not register a queue or install a
 service. Both POSIX installers configure capture only.
 
-## Use a CI build
+<a id="use-a-ci-build"></a>
 
-Download the matching `zink-ipp-…` artifact from a successful
-[Native IPP queue build](https://github.com/qayshp/zink-probe/actions/workflows/native-queue.yml).
-Sign in to GitHub to download it. Unzip the workflow artifact, then extract the
-`.tar.gz` it contains into a directory you intend to keep if you will register a
-capture service. Check your machine with `uname -m`.
+## Use a published bridge build
 
-| Build host | Architecture | Archive inside the artifact |
+Download the `zink-ipp-…tar.gz` archive for your OS and CPU from the
+[release page](https://github.com/qayshp/zink-probe/releases). To install a
+capture queue, also get the portable wheel and desktop setup ZIP from that
+same release. Check the archive against the release's `SHA256SUMS` and check
+your machine with `uname -m`. Keep the extracted bridge in a directory that
+will still exist when the service restarts. [Download and setup checks](DOWNLOADS.md)
+
+For an unreleased commit, the successful
+[Native IPP queue build](https://github.com/qayshp/zink-probe/actions/workflows/native-queue.yml)
+provides the same bridge archive inside its signed-in Actions download.
+
+| Build host | Architecture | Bridge archive |
 | --- | --- | --- |
 | macOS 26 | Apple Silicon (`arm64`) | `zink-ipp-macos-arm64.tar.gz` |
 | macOS 26 | Intel (`x86_64`) | `zink-ipp-macos-x64.tar.gz` |
@@ -37,8 +44,8 @@ require a `GLIBC_2.38` symbol. Use the Debian archive on Debian 12 ARM64,
 which uses glibc 2.36. For another host where the system libraries do not match
 an archive, build on the target system using the next section. [Debian 12 glibc package](https://packages.debian.org/bookworm/libc6)
 
-From the project checkout, replace the archive path and confirm the helper
-starts. This version check opens no listener.
+From the setup folder or the project checkout, replace the archive path and
+confirm the helper starts. This version check opens no listener.
 
 ```sh
 mkdir -p logs
@@ -47,36 +54,38 @@ tar -xzf "/absolute/path/to/zink-ipp-PLATFORM.tar.gz" -C logs/native-download
 logs/native-download/zink-ipp --version
 ```
 
-The archive is a development build with the executable, build metadata and
-license notices. The [offline checks](#offline-validation) also require the
-repository scripts and Python image worker.
+The bridge archive includes the executable, build metadata and license notices.
+The [offline checks](#offline-validation) also require the scripts from the
+desktop setup ZIP or checkout and the Python image worker.
 
 ## Stage native bridge updates automatically
 
-Automatic downloads are opt-in. From the source or extracted desktop setup
-archive, use a virtual environment containing the current zink-probe wheel.
-On macOS the schedule is a per-user LaunchAgent and runs while you are logged
-in. On Linux it uses a systemd user timer.
+Queue-package downloads are opt-in. From the source checkout or extracted
+desktop setup ZIP, use a virtual environment containing the current zink-probe
+wheel. On macOS the schedule runs as a per-user LaunchAgent while you are
+logged in. On Linux it uses a systemd user timer.
 
 ```sh
-.venv/bin/python native/schedule_queue_updates.py enable --channel candidate
+.venv/bin/python native/schedule_queue_updates.py enable --target queue --channel candidate
 .venv/bin/python native/schedule_queue_updates.py status
 .venv/bin/python native/schedule_queue_updates.py run
 ```
 
-The candidate channel includes prereleases. Omit `--channel candidate` to
-use the stable channel. Pass `--installed-version` if you know the version
-of your installed bridge. The schedule checks daily. The optional `run`
-checks once immediately.
+Use the candidate channel to find `v0.1.0rc1`. If you omit
+`--channel candidate`, the scheduler uses the stable channel. Pass
+`--installed-version` if you know the version of the installed bridge.
+The schedule checks daily. The optional `run` checks once immediately.
 
-The script verifies the published digest and saves the compressed archive under
-the reported data directory’s `staged/<version>` folder. The `status` output
-shows the last queue check and any staged download. Apply the runtime change
-with the queue idle. Use `disable` to remove the update schedule while
-preserving the staged archives.
+The script verifies the published digest and saves the compressed archive
+under `staged/<version>` in the reported data directory. The `status` output
+shows the last queue check and any staged download. Extract and apply the new
+runtime separately when the queue is idle. Use `disable` to remove the
+schedule and keep the staged archives.
 
-For automatic installation of the standalone CLI itself, use a separate
-virtual environment and the [desktop CLI update instructions](DOWNLOADS.md).
+To install standalone CLI updates automatically, follow the
+[CLI update instructions](UNIFIED_CLI.md#automatic-updates-for-a-standalone-cli)
+from a separate virtual environment. The queue installer reserves its own
+worker environment so the standalone updater cannot replace it.
 
 ## Build in a private directory
 
@@ -121,17 +130,16 @@ NuGet dependency route.
 
 ## Offline validation
 
-Replace the binary path with `logs/native-download/zink-ipp` for a downloaded
-artifact. Run from the project checkout. If `python3 --version` reports a
-version below 3.11, use your installed newer Python to create the virtual
-environment. The local macOS system Python reported 3.9 during validation.
+Run from the extracted desktop setup ZIP or the project checkout. Create a
+virtual environment with Python 3.11 or newer and install the image worker
+from the matching wheel. Use `pip install '.[images]'` from a source checkout.
+Choose the newer interpreter explicitly if your system `python3` is older.
+[Downloads and setup checks](DOWNLOADS.md#check-before-installing)
 
 ```sh
-python3 --version
-python3 -m venv .venv
-.venv/bin/python -m pip install '.[images]'
-.venv/bin/python native/smoke.py logs/native-build/zink-ipp logs/native-smoke
-.venv/bin/python native/cancel_smoke.py logs/native-build/zink-ipp logs/native-cancel
+ZINK_BRIDGE="/absolute/path/to/extracted/zink-ipp"
+.venv/bin/python native/smoke.py "$ZINK_BRIDGE" logs/native-smoke
+.venv/bin/python native/cancel_smoke.py "$ZINK_BRIDGE" logs/native-cancel
 ```
 
 The two test commands require new output directories. They start temporary loopback-only
@@ -175,6 +183,18 @@ The [portable CI run for the same implementation](https://github.com/qayshp/zink
 also passed all six macOS/Linux/Windows × Python 3.11/3.14 jobs, including image
 preparation, simulated job lifecycles, regression fixtures and wheel builds.
 
+### Clean-install checks with v0.1.0rc1
+
+The published wheel, setup ZIP and matching bridge were verified against the
+release checksums on Apple Silicon macOS and Debian 12 ARM64 ColorBerry.
+The wheel ran in a fresh virtual environment on each machine. Temporary
+capture queues exercised the native spooler
+paths, using the macOS system CUPS on the Mac and a separate unprivileged CUPS
+instance on ColorBerry. Temporary per-user schedules also exercised update
+checks and digest-verified native staging. See the
+[Mac results](MACOS_PRINT_QUEUE.md#clean-install-check-with-v010rc1) and
+[ColorBerry results](LINUX_PRINT_QUEUE.md#clean-install-check-with-v010rc1).
+
 ## Next integration work
 
 The [macOS integration proposal](MACOS_INTEGRATION_PLAN.md) now breaks the Mac
@@ -182,12 +202,11 @@ work into capture-only queue/service validation, stable app/helper permissions,
 packaging and separately authorized live acceptance. It includes explicit checks
 for the Linux failure-state mismatch at the macOS system-spooler boundary.
 
-1. Complete the Linux capture integration by resolving its documented CUPS
-   failure-reporting mismatch. Add a capture-first macOS launchd/print-system
-   installer. Preserve separate layout profiles and share one durable journal
-   when both eventually become live.
-2. Validate actual OS-rendered pages, orientation, media/quality selection,
-   cancellation, restart recovery and job retention through those queues.
+1. Check the graphical Print-dialog workflow on both platforms and the Linux
+   status path for failures after a worker starts.
+2. Verify cancellation, restart during work and job retention through the
+   system queues. Preserve separate layout profiles and share one durable
+   journal when both eventually become live.
 3. Package native dependencies and platform permissions. Keep queue availability
    separate from physical printer readiness, and never replay uncertain work.
 4. Only after those steps, perform a separately authorized physical acceptance

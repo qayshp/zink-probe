@@ -7,10 +7,11 @@ Choose your platform, check the printer, and preview one photo before sending it
 
 | Platform | Start here | Evidence to date |
 | --- | --- | --- |
-| **Windows** | [Install a capture queue, then activate File → Print](WINDOWS_PRINT_QUEUE.md#installation-and-capture-first-validation) | A photo printed from the Windows dialog using the live Borderless queue. The Preserve edges queue was exercised in capture mode. |
-| **macOS** | [Use the desktop CLI](#use-the-cli-on-macos-or-linux) or [set up a capture-only Print-dialog queue](MACOS_PRINT_QUEUE.md) | The CLI adapter passed read-only printer checks and simulation. Earlier calibration sheets used separate tools. |
-| **Linux** | [Use the desktop CLI](#use-the-cli-on-macos-or-linux) or [set up a capture-only CUPS queue](LINUX_PRINT_QUEUE.md) | The adapter passed read-only checks, with later connection timeouts on the same test host. The CUPS queue saved files locally. A physical print through either Linux path is unverified. |
+| **Windows** | [Install a capture queue, then activate File → Print](WINDOWS_PRINT_QUEUE.md#installation-and-capture-first-validation) | A photo printed from the Windows dialog using the live Borderless queue. The Preserve edges queue passed a previous Windows spooler capture. RC1 captured through private loopback IPP on Surface. |
+| **macOS** | [Use the desktop CLI](#use-the-cli-on-macos-or-linux) or [set up a capture-only Print-dialog queue](MACOS_PRINT_QUEUE.md) | The CLI adapter passed read-only printer checks and simulation. Both RC1 layouts passed through system CUPS using `lp`. Capture from an ordinary app's Print dialog remains unverified. |
+| **Linux** | [Use the desktop CLI](#use-the-cli-on-macos-or-linux) or [set up a capture-only CUPS queue](LINUX_PRINT_QUEUE.md) | The adapter passed read-only checks, with later connection timeouts on the same host. RC1 captured single pages and surfaced a two-page rejection through private CUPS on ColorBerry. A physical print through either Linux path is unverified. |
 | **iPhone** | [Build and sign Select Probe, then share one image from Photos](ios/README.md#print-one-photo-from-photos) | A user reported a physical print with the development-signed External Accessory app. The separate [BLE Pilot](ios/BLEOnlyProbe/README.md#one-sheet-ble-pilot) has passed phone-to-printer readiness checks and simulated prints. A physical BLE print is unverified. |
+| **Android** | [Use the official HP Sprocket app](https://play.google.com/store/apps/details?id=com.hp.impulse.sprocket) | Zink Probe has no Android app. The official app opened shared images after one-time terms acceptance in [two Android emulator trials](ANDROID_SHARING.md). |
 
 Windows requires Python, an administrator for queue installation, and a private
 printer identity before live activation. On iPhone, you currently need a Mac
@@ -29,9 +30,10 @@ From the source checkout or staged setup archive, run
 `python3 native/desktop_preflight.py` (Windows `py -3 native/desktop_preflight.py`)
 before installing. See [Downloads and setup checks](DOWNLOADS.md).
 
-Start with the [GitHub Releases page](https://github.com/qayshp/zink-probe/releases)
-when a release or release candidate is available. Download its portable wheel
-and the matching setup bundle if you want a Print-dialog queue. For an
+Start with the [published `v0.1.0rc1` release](https://github.com/qayshp/zink-probe/releases/tag/v0.1.0rc1)
+or a newer version from [GitHub Releases](https://github.com/qayshp/zink-probe/releases).
+Download its portable wheel and the matching setup bundle if you want a
+Print-dialog queue. For an
 unreleased development build, open a successful run of the
 [Portable core workflow](https://github.com/qayshp/zink-probe/actions/workflows/ci.yml),
 download the wheel artifact for your platform, and extract the outer ZIP.
@@ -90,6 +92,11 @@ interpreter. In the examples below, use `.\.venv\Scripts\zink.exe` in place
 of `zink` if your PowerShell environment is not activated. The
 [Windows queue installer](WINDOWS_PRINT_QUEUE.md#installation-and-capture-first-validation)
 creates its own separate environment.
+
+Automatic desktop updates are opt-in. A standalone CLI can install its own
+updates. A Print-dialog queue can stage a package for you to install while idle.
+Select the candidate channel to receive prereleases. [Update instructions](UNIFIED_CLI.md#desktop-updates) ·
+[RC1 clean-install results](DESKTOP_RELEASE_VALIDATION.md)
 
 ## Try the desktop workflow without paper
 

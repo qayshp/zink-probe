@@ -1,5 +1,9 @@
 # Milestone 1 validation
 
+Later acceptance records cover the [desktop RC1 clean installs, capture and
+updates](DESKTOP_RELEASE_VALIDATION.md) and the [official Android app's Share
+handoff](ANDROID_SHARING.md). The tests below cover the read-only probe.
+
 Current settings follow-up: [SETTINGS_RESEARCH.md](SETTINGS_RESEARCH.md).
 Read-only investigation: [INVESTIGATION.md](INVESTIGATION.md). Historical references below
 to “first-print timestamp” use the original label; the HP app artifact names it

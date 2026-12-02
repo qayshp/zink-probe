@@ -1,8 +1,9 @@
 # macOS File → Print integration proposal
 
-Prepared 2026-11-18. This is a proposal based on the current code and read-only
-host inspection. No macOS queue, login item, launch agent, Bluetooth permission,
-or printer setting was changed while preparing it. No print was submitted.
+Prepared 2026-11-18. Updated 2026-12-01 after the first clean release-candidate
+test. Two temporary capture queues completed through system CUPS using `lp`.
+An idle worker restart preserved its output without replay. The existing queues
+and default were preserved. No printer connection was opened. [RC1 validation](DESKTOP_RELEASE_VALIDATION.md)
 
 For setup today, use the [unified CLI](UNIFIED_CLI.md#real-job-workflow) for
 direct Bluetooth submission or the [capture queue installer](MACOS_PRINT_QUEUE.md)
@@ -16,10 +17,10 @@ Borderless and Preserve edges choices, a quiet background bridge, and a small
 setup/status app. The user should not need a Terminal window, Homebrew, an
 external Python installation, or the research tools to use a distributed build.
 
-Start with a capture-only integration on this Mac. Prove actual application
-rendering, accurate job status, service lifecycle and data preservation before
-activating the Bluetooth path. Then validate the packaged app's read-only printer
-access. Physical printing is a separate acceptance step requiring authorization.
+Keep the development queue in capture mode while testing ordinary application
+rendering, spooler failure status and service lifecycle. Then validate the
+packaged app's read-only printer access. Physical printing is a separate
+acceptance step requiring authorization.
 
 Keep the first pilot to one Select, one logged-in user, one page and one copy.
 The current Classic RFCOMM transport is the initial macOS backend. The parallel
@@ -29,11 +30,11 @@ iOS BLE investigation need not block macOS integration or replace that backend.
 
 | Component | Established evidence | Remaining boundary |
 |---|---|---|
-| Portable image preparation and job engine | Cross-platform tests, previews, durable claims, conservative interruption handling | Installed Mac print-system behavior |
+| Portable image preparation and job engine | Cross-platform tests, previews, durable claims, conservative interruption handling, and system CUPS capture | Application-level controls and system-spooler failure behavior |
 | macOS IOBluetooth adapter | Read-only physical sessions and simulated jobs through the adapter | Packaged app permission identity and physical job acceptance through the full queue |
-| Native PAPPL frontend | macOS 26 Apple Silicon and Intel CI builds, four direct-IPP captures and bounded worker cancellation on each | Actual Mac application → system queue → frontend rendering and status |
-| Borderless / Preserve edges | Capture fixtures and shared preparation API | macOS print-dialog presentation and user defaults |
-| Local service/queue installer | Linux user-service and Windows scheduled-task precedents | A macOS installer, upgrade/removal and login lifecycle |
+| Native PAPPL frontend | macOS 26 Apple Silicon and Intel CI builds, four direct-IPP captures and bounded worker cancellation on each, plus Apple Silicon system CUPS capture through `lp` | Ordinary application → system queue → frontend rendering and status |
+| Borderless / Preserve edges | Both registered layouts completed one paperless RC1 job each through system CUPS | macOS print-dialog presentation and user defaults |
+| Local service/queue installer | The temporary RC1 LaunchAgents and queues installed and removed cleanly. The idle Preserve edges restart preserved saved output. | Packaged upgrade/removal and logout/login lifecycle |
 
 The [POSIX foundation](POSIX_PRINT_QUEUE.md) deliberately builds private PAPPL
 and libcups versions without replacing macOS's system CUPS. Its current executable
@@ -123,16 +124,14 @@ the user's Bluetooth privacy database or reuse Terminal's permission as the fix.
 | **6. Explicit live activation** | Fresh live spool/configuration plus shared journal and timestamp boundary. | Capture rasters cannot replay; pending/uncertain work blocks activation or submission; queues remain distinguishable; fresh read-only preflight passes. Activation itself submits no job. |
 | **7. Authorized physical acceptance** | A user-selected one-photo print from the ordinary Mac print dialog. | Exact job, acknowledged transfer, observed printer status/counters, physical output and layout assessed separately. Any uncertain outcome stops automatic resubmission. |
 
-Stage 3 must explicitly investigate the [Linux CUPS status mismatch](LINUX_PRINT_QUEUE.md#important-status-limitation-before-live-linux-printing).
-That host reported a deliberately rejected job as completed even though PAPPL
-reported aborted. macOS also has a system-spooler → local IPP hop, so test it
-rather than assuming the Windows result carries over. The same cause on macOS
-is a hypothesis, not an established defect. A shared fix, if appropriate, benefits
-Linux too.
+An earlier [Linux CUPS status mismatch](LINUX_PRINT_QUEUE.md#important-status-limitation-before-live-linux-printing)
+showed a deliberately rejected job as completed even though PAPPL reported
+aborted. RC1 reported the expected cancellation in a private Linux spooler.
+Stage 3 needs its own macOS system-spooler failure test.
 
-The first useful macOS milestone is **stages 1–3**, all without printer traffic
-or paper. Stages 4–5 settle usability and permission requirements. Do not label
-the resulting queue production-ready solely because direct-IPP CI passed.
+Stage 1 and both-layout `lp` capture are verified on Apple Silicon. Stages 2–3
+still need ordinary application tests and system-spooler failure cases. Stages
+4–5 settle usability and permission requirements.
 
 ## Small app, private data and lifecycle
 

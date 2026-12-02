@@ -44,13 +44,12 @@ The separate simulator archive cannot connect to a physical Select.
 
 For a development-signed install, pull the new source and run the same Xcode
 scheme again with your existing team and bundle IDs. Xcode installs the app
-and its embedded Share extension together. The GitHub desktop release and
-its updater apply to the desktop software.
+and its embedded Share extension together. This is the current update procedure
+for Select Probe, Select BLE Check and the BLE Pilot. [Desktop update guide](../UNIFIED_CLI.md#desktop-updates)
 
 An iPhone beta distributed through TestFlight can receive updates when the
 tester enables **Automatic Updates** on the app's page in TestFlight.
-An App Store build uses Apple's automatic app updates. This project currently
-installs its iPhone apps through Xcode. [TestFlight update settings](https://testflight.apple.com/) ·
+An App Store build would use Apple's automatic app updates. [TestFlight update settings](https://testflight.apple.com/) ·
 [Apple app update settings](https://support.apple.com/en-us/102629)
 
 ## Print one photo from Photos

@@ -4,6 +4,9 @@
 original compiled renderer was callable without rooting an emulator, modifying
 the vendor APK, launching its application, or connecting to a printer.
 
+For the separate official app Sharesheet test and the project’s Android target
+decision, see [Android photo sharing and platform scope](ANDROID_SHARING.md).
+
 ## Result and evidence boundary
 
 **72 completed cases** exercised the Select renderer and full BasicPrintService
@@ -188,7 +191,8 @@ See [NAMING_AND_DEVICE_FAMILIES.md](NAMING_AND_DEVICE_FAMILIES.md).
 ## What remains untested
 
 - Full HP app UI, original-photo orientation/editor behavior, user settings, and
-  real queue orchestration.
+  real queue orchestration in this renderer harness. The separate
+  [Sharesheet test](ANDROID_SHARING.md) covers first-run setup and photo preview.
 - Physical-phone reproduction of the PhotoFix handle failure.
 - Transparent, wide-gamut, malformed, or extremely large image inputs; EXIF-rich
   source images; all PhotoFix optional modes and natural-photo quality.
