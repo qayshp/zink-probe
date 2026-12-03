@@ -171,6 +171,14 @@ port, settings and job history. A console already in use stays open to finish
 its work. The next normal sign-in picks up the change. No queue removal or
 test print is needed. [Windows task update behavior](https://learn.microsoft.com/en-us/powershell/module/scheduledtasks/set-scheduledtask)
 
+On December 3, 2026, the original two Surface queues were switched to the
+windowless build from commit `390adf5`. Both new bridge processes answered
+read-only IPP queries in the signed-in Windows session. One tray process
+recognized both queues and their running tasks. The queue names, ports,
+default printer, saved job records and PowerShell policy were preserved.
+The check submitted zero jobs. The original task definitions were saved
+in the installing user's `%LOCALAPPDATA%\ZinkProbe\startup-backups` directory.
+
 ## First physical print
 
 1. Load the Select with its photo paper, wake it, and stay signed in on
