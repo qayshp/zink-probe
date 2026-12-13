@@ -45,7 +45,11 @@ to `390adf5` kept a **live** Borderless listener at port 8631, a port used
 for **capture** on fresh installations. Preserve edges remained capture-only.
 The signed-in tray recognized both and both replied to read-only IPP requests
 (record `f12f2d8`). A fresh sign-in and the scheduled updater still need verification.
-The review did not recheck installed queues, printer connections or phone state.
+On 2026-12-13 the [Windows scheduler fix](WINDOWS_PRINT_QUEUE.md#stage-windows-setup-updates-automatically)
+after `2b67c33` passed temporary task registration and removal on Surface,
+including short-name ownership and refusal of changed arguments. Both printer
+queues and prior startup tasks were preserved. RC1 still contains the older helper.
+Scheduled execution, printer connections and phone state were outside this check.
 
 ## Reproducible evidence without paper
 

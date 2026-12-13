@@ -212,9 +212,16 @@ if ($setup.install) {
     Register-ScheduledTask -TaskPath '\' -TaskName $setup.name -Action $action -Trigger $trigger -Principal $principal -Settings $settings | Out-Null
 } else {
     if (!$task) { throw 'The recorded update task was not found.' }
-    if ($task.Actions.Count -ne 1 -or $task.Actions[0].Execute -ne $setup.execute -or
-        $task.Actions[0].Arguments -cne $setup.arguments -or
-        $task.Principal.UserId -notin @($user.Name, $user.User.Value)) {
+    # Task Scheduler can return the SID we registered as a short or qualified name.
+    $principal = $task.Principal.UserId
+    if ([string]::IsNullOrWhiteSpace($principal)) { throw 'Missing update task owner.' }
+    if ($principal -notmatch '^S-1-') {
+        $principal = ([Security.Principal.NTAccount]$principal).Translate([Security.Principal.SecurityIdentifier]).Value
+    }
+    if ($principal -ne $user.User.Value -or
+        $task.Principal.LogonType -ne 'Interactive' -or $task.Principal.RunLevel -ne 'Limited' -or
+        $task.Actions.Count -ne 1 -or $task.Actions[0].Execute -ne $setup.execute -or
+        $task.Actions[0].Arguments -cne $setup.arguments) {
         throw 'The update task differs from this tool''s recorded configuration.'
     }
     if ($task.State -eq 'Running') { throw 'An update check is running. Try again after it completes.' }

@@ -393,10 +393,32 @@ name, command, and resolved SID. For a manual queue update without a schedule,
 use `update check` or `update download` with `--target windows-setup` and
 `--channel candidate` in the standalone CLI. [CLI update commands](UNIFIED_CLI.md#desktop-updates)
 
-The [bridge migration script](native/Update-SelectBridgeWindow.ps1) resolves
-account names to SIDs. That check is separate from the raw-name comparison
-in the [update scheduler](native/schedule_queue_updates.py). A successful
-bridge migration therefore leaves scheduler removal unverified.
+**After RC1.** The [updated scheduler](native/schedule_queue_updates.py)
+resolves a short or qualified account name to a SID before comparison, as
+the [bridge migration](native/Update-SelectBridgeWindow.ps1) does. It accepts
+the current account's SID directly. An unknown or different owner, changed
+logon type or privilege level, changed action, extra action or running check
+blocks removal. Keep the task and saved configuration together when investigating
+a refusal.
+
+If RC1 left the task registered, use the newer helper from a source checkout
+under the same Windows account. From the repository root run
+`python native/schedule_queue_updates.py disable --target cli` for the CLI
+schedule or substitute `--target queue` for staged downloads. Follow the
+[separate CLI opt-out](UNIFIED_CLI.md#automatic-updates-for-a-standalone-cli)
+to turn off automatic installation. Updating the wheel alone does not replace
+the script in an extracted setup bundle.
+
+**Surface verification, 2026-12-13.** On Windows 11 ARM64 with Python 3.12.10,
+the [regression test](tests/test_queue_update_scheduler.py) failed on the short
+name at `2b67c33` and passed with scheduler Git blob `7cfed21c59de`.
+Run `python -m pytest -q tests/test_queue_update_scheduler.py` on Windows to
+exercise real account resolution with simulated task commands. A separate
+live check registered a unique temporary CLI task with a no-op Python action.
+Windows returned a short name. Mismatched arguments blocked removal, then
+the matching request removed only that task. The two Sprocket printer
+names, ports, drivers, job counts and exported Zink Probe task definitions
+matched before and after. No scheduled update or print was run.
 
 ## Implementation and reproducibility
 

@@ -47,7 +47,8 @@ when assessing the desktop artifacts.
   [Windows spooler and paper test](examples/windows-print-queue/FIRST_PRINT.md)
   remains separate evidence. RC1 also rejected removal of its own update task
   when Windows returned the same account under a different name format. The
-  test task was removed after verifying its ownership. [Windows queue guide](WINDOWS_PRINT_QUEUE.md)
+  test task was removed after verifying its ownership. See the later
+  [source fix and Surface verification](WINDOWS_PRINT_QUEUE.md#stage-windows-setup-updates-automatically).
 - **Linux.** The expected rejection status was observed in the private ColorBerry
   spooler. The already installed queue was left in place. Physical printing and
   the status check through the existing system queue remain separate acceptance

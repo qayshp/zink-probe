@@ -224,7 +224,7 @@ dependencies. On Windows, use the `python -m` invocation so the running
 
 Use a dedicated, non-editable wheel environment. Run these commands from
 the source checkout or extracted desktop setup bundle. On Windows, first
-review the [task removal limitation](WINDOWS_PRINT_QUEUE.md#stage-windows-setup-updates-automatically).
+review the [RC1 removal issue and updated helper](WINDOWS_PRINT_QUEUE.md#stage-windows-setup-updates-automatically).
 Manual checks avoid registering a task.
 
 ```sh
@@ -244,7 +244,7 @@ To stop automatic CLI updates, run `python -m zink_probe.unified_cli update
 auto disable` and `python native/schedule_queue_updates.py disable --target cli`.
 On Windows RC1, the first command turns off automatic CLI installation even if
 the second leaves the task registered. See the [Windows scheduler ownership
-note](DESKTOP_RELEASE_VALIDATION.md#remaining-checks).
+fix and recovery steps](WINDOWS_PRINT_QUEUE.md#stage-windows-setup-updates-automatically).
 
 ### Automatic downloads for Print-dialog queues
 

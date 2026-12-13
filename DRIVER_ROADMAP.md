@@ -16,18 +16,10 @@ tracks below can progress independently. Their order does not imply priority.
 | Track | Next evidence and where to start |
 | --- | --- |
 | Desktop identity [#1](https://github.com/qayshp/zink-probe/issues/1) | [Enrollment](UNIFIED_CLI.md#enroll-a-select-on-windows-or-linux) and profile safeguards exist. On clean Windows and Linux setups, pair and enroll without credentials or IDs from a Mac. Verify private permissions, one matching read-only status and refusal of the wrong identity. Use [synthetic coverage](tests/test_enrollment.py) first. |
-| Windows startup and updates | [Existing queue migration](WINDOWS_PRINT_QUEUE.md#upgrade-existing-console-window-queues) needs a normal sign-in check for one tray, no consoles, correct modes and both listeners. Independently, reproduce [update task removal](WINDOWS_PRINT_QUEUE.md#stage-windows-setup-updates-automatically) when Windows returns a short name. Test equivalent account forms and rejection of another owner or changed action in [scheduler tests](tests/test_queue_update_scheduler.py). Validate on disposable Windows before relying on scheduled install/removal. |
+| Windows startup and updates | [Existing queue migration](WINDOWS_PRINT_QUEUE.md#upgrade-existing-console-window-queues) needs a normal sign-in check for one tray, no consoles, correct modes and both listeners. [Updater removal](WINDOWS_PRINT_QUEUE.md#stage-windows-setup-updates-automatically) passed on Surface. Verify scheduled execution in an interactive account using a disposable Windows environment, with an actual update record and clean removal. |
 | Mac queue [#4](https://github.com/qayshp/zink-probe/issues/4) | Use the [capture installer](MACOS_PRINT_QUEUE.md) with Preview or another ordinary app. Verify both layouts, media and quality choices, one private receipt each and behavior after login. A successful `lp` submission leaves the app dialog untested. Follow the [Mac plan](MACOS_INTEGRATION_PLAN.md) for packaging and permission gates. |
 | Linux outcome [#5](https://github.com/qayshp/zink-probe/issues/5) | Compare [system CUPS and PAPPL outcomes](LINUX_PRINT_QUEUE.md#important-status-limitation-before-live-linux-printing) for a one-page control, two-page rejection and asynchronous failure. Check what the user sees in the print dialog, including cancellation. Require no replay or extra worker for rejection. A private spooler passing synchronous rejection leaves this open. |
 | iPhone first use [#9](https://github.com/qayshp/zink-probe/issues/9) | Use the [named Pilot on a fresh phone](ios/BLEOnlyProbe/README.md#first-device-check-without-paper). Verify signing, permissions, first discovery and read-only preflight with no existing bond. Keep [Share identity checks](https://github.com/qayshp/zink-probe/issues/8) intact. A physical BLE submission is a separate decision. |
-
-Without system access, a useful start is a failing regression fixture for
-the Windows updater ownership case. Compare [the scheduler](native/schedule_queue_updates.py)
-with [the bridge migration's account-to-SID conversion](native/Update-SelectBridgeWindow.ps1).
-Run `python -m pytest -q tests/test_queue_update_scheduler.py`. The mocked
-Windows test exercises registration. Extend coverage to removal. Preserve action,
-principal and running-task safeguards. Treat a fixture as evidence about the
-logic until an actual scheduler has been tested.
 
 ## Dependencies for live acceptance
 

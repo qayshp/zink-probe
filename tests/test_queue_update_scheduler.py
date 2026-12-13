@@ -5,6 +5,7 @@ import hashlib
 import io
 import json
 import plistlib
+import sys
 from pathlib import Path
 
 import pytest
@@ -103,6 +104,70 @@ def test_windows_task_launches_separate_limited_helper(monkeypatch, tmp_path):
     assert settings["name"].startswith("ZinkProbe-queue-Updates-")
     assert settings["execute"] == command[0]
     assert settings["arguments"] == '-I "C:\\path with spaces\\check.py" run'
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows account resolution")
+def test_windows_removal_checks_principal_and_action(tmp_path):
+    # Run the actual PowerShell branch with in-memory scheduler cmdlets. Resolve
+    # real account names through Windows, without registering or removing tasks.
+    from unittest.mock import patch
+
+    command = [r"C:\standalone app\pythonw.exe", "-I", "check.py", "run"]
+    with patch.object(scheduler, "run_checked") as capture:
+        scheduler.windows_task("cli", tmp_path, command, False)
+    args, kwargs = capture.call_args
+    script = base64.b64decode(args[-1]).decode("utf-16-le")
+    assert not json.loads(kwargs["env"]["ZINK_SCHEDULER_SETUP"])["install"]
+    harness = (
+        r"""
+$ErrorActionPreference = 'Stop'
+function Get-ScheduledTask {
+    $owner = $user.User.Value
+    $action = @{Execute=$setup.execute; Arguments=$setup.arguments}
+    $t = @{State='Ready'; Actions=@($action)
+           Principal=@{UserId=$owner; LogonType='Interactive'; RunLevel='Limited'}}
+    switch ($case) {
+        'qualified' { $t.Principal.UserId = $user.Name }
+        'short' { $t.Principal.UserId = $user.Name.Split('\')[-1] }
+        'foreign' { $t.Principal.UserId = 'S-1-5-19' }
+        'unknown' { $t.Principal.UserId = '.\zink-missing-' + [guid]::NewGuid() }
+        'missing' { $t.Principal.UserId = '' }
+        'elevated' { $t.Principal.RunLevel = 'Highest' }
+        'logon' { $t.Principal.LogonType = 'Password' }
+        'extra' { $t.Actions += $action }
+        'exe' { $action.Execute += '.other' }
+        'args' { $action.Arguments += ' extra' }
+        'running' { $t.State = 'Running' }
+    }
+    return $t
+}
+function Unregister-ScheduledTask {
+    param($TaskPath, $TaskName, $Confirm)
+    $script:removed += $TaskName
+}
+function Invoke-Removal {
+"""
+        + script
+        + r"""
+}
+foreach ($case in 'sid','qualified','short','foreign','unknown','missing','elevated',
+                   'logon','extra','exe','args','running') {
+    $script:removed = @()
+    $failed = $false
+    try { Invoke-Removal } catch { $failed = $true }
+    if ($case -in 'sid','qualified','short') {
+        if ($failed -or $removed.Count -ne 1) { throw "Rejected $case" }
+        Write-Output $removed[0]
+    } elseif (!$failed -or $removed.Count) { throw "Unsafe removal for $case" }
+}
+"""
+    )
+    encoded = base64.b64encode(harness.encode("utf-16-le")).decode("ascii")
+    output = scheduler.run_checked(*args[:-1], encoded, **kwargs)
+    assert (
+        output.splitlines()
+        == [json.loads(kwargs["env"]["ZINK_SCHEDULER_SETUP"])["name"]] * 3
+    )
 
 
 def test_stages_once_and_preserves_archive_on_disable(tmp_path, monkeypatch):
