@@ -64,8 +64,8 @@ system CUPS spooler. [Native build and download guide](POSIX_PRINT_QUEUE.md)
 ### Prepare the service
 
 Put the matching wheel beside the extracted setup ZIP's `native` directory
-and use its actual filename below. From a source checkout, use
-`pip install '.[images]'` in the same virtual environment. Set `ZINK_BRIDGE`
+and use its actual filename below. From a source checkout, replace the wheel
+installation line with `.venv/bin/python -m pip install '.[images]'`. Set `ZINK_BRIDGE`
 to the extracted executable and keep it at a persistent path so the service
 can restart after login or a reboot. [Downloads and setup checks](DOWNLOADS.md#check-before-installing)
 
@@ -106,7 +106,8 @@ ColorBerry validated the Preserve edges profile.
 
 ### Register in CUPS
 
-Once the service is running, use the two `lpadmin` commands it printed. Check
+Once the service is running or the on-demand socket is listening, use the
+two `lpadmin` commands printed by the installer. Check
 `lpstat -v` first for an existing queue with the same name so you only register
 a new queue. Add `sudo` if your CUPS setup requires administrator access.
 The first command retrieves model capabilities using the plain IPP URI. The
@@ -205,11 +206,23 @@ journalctl --user -u zink-select-preserve-edges-capture.service
 lpstat -t
 ```
 
-An idle-service restart changed the process ID while preserving all 19 captured
-artifact/diagnostic files byte-for-byte. The terminal job states persisted and
-no work replayed during a five-second observation after the listener returned.
-The service remains enabled/running and the CUPS queue idle. This is not a test
-of restarting during upload or retracting an accepted hardware job.
+The [2026-10-26 ColorBerry report](examples/linux-print-queue/README.md)
+(`c2e2e44`) records an idle-service restart that changed the process ID,
+preserved all 19 captured and diagnostic files byte-for-byte and retained
+terminal job states. No replay was seen during five seconds after restart.
+The service was enabled and running and the queue idle at the end of that
+test. It predates the revised device URI and socket activation.
+
+On 2026-12-02, [CI at `390adf5`](https://github.com/qayshp/zink-probe/actions/runs/46995843564)
+exercised two socket activations on Ubuntu x64 and ARM64. The
+[activation test](native/systemd_activation_smoke.py) uses temporary
+systemd user units and direct IPP. It checks distinct service invocations,
+idle exits, one new receipt per wake and no replay. It bypasses CUPS.
+To reproduce on a disposable Linux user session with the source checkout,
+matching on-demand bridge and image worker, run
+`.venv/bin/python native/systemd_activation_smoke.py "$ZINK_BRIDGE" logs/systemd-activation`.
+Use a fresh output path. This test reloads the user service manager and
+starts and removes its own temporary units.
 
 Further validation includes actual-spooler cancellation and restart during an
 active job. Desktop application UI interaction and physical Linux printing

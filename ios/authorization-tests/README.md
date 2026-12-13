@@ -1,29 +1,14 @@
-# One-job iOS submission — Build 14
+# One-job iOS submission and saved-printer verification
 
-The app is prepared for one deliberately confirmed photo-print attempt. **No
-physical iOS print was performed while building this milestone.** The full native
-Share preflight and bound-draft save/integrity check were physically verified in
-Build 13. Bulk image transfer, real completion observations and physical ejection
-from iOS still need the first controlled print. The implementation is experimental.
+Build 13 verified full native Share preflight and bound-draft save/integrity
+on a physical iPhone. Build 14 added explicit submission. The user subsequently
+reported one successful Share print. No corresponding transfer trace or exact
+source revision for that print is established. The later [saved-printer check
+in #8](https://github.com/qayshp/zink-probe/issues/8) was tested offline.
 
-## First attempt on the phone
-
-1. Keep the Select awake and nearby, with no competing active app/computer session.
-2. Share one photo → **Select Probe** in the app row → **Connection test** →
-   **Saved printer drafts**. An existing draft is available if retained from Build 13.
-3. Check that the draft is the photo you want. If it was just a test image, discard
-   that **unsubmitted** draft first. Return to preparation, choose your photo/layout,
-   use quality 100, then **Bind a printer draft — no printing**, run the explicit
-   read-only check and save. Saving still uses no paper.
-4. Open **Review one-photo print**. Inspect the exact saved JPEG preview, layout,
-   quality, sampling, byte count, firmware and job ID. One copy is fixed. Tap
-   **Check saved printer read-only**. The confirmation appears only when the
-   saved identity and firmware match a connected Select and it is ready.
-5. **Print this photo once to Sprocket Select** is the physical-print confirmation.
-   It records a one-attempt authorization, opens native streams, and performs fresh
-   full preflight against the saved identity before any print command.
-6. Keep Share visible and the phone unlocked until the result is known. Do not
-   navigate away or press Done during the transfer. Observe whether a photo emerges.
+Use the [Select Probe instructions](../README.md#print-one-photo-from-photos)
+for an authorized physical trial. For development, start with the
+[offline regression tests](#offline-tests-and-simulator-ui).
 
 Read-only diagnostics never grant a print permit. No print starts on sharing,
 preparation, saving, review, reconnection, view appearance or app launch. An absent
@@ -103,8 +88,9 @@ duplex through the same stream driver/print gate used by native submission. They
 cover successful one-copy/exact-byte transfer, one-byte fragments, optional empty
 final, lost start/properties/final replies, wrong printer, paused preflight,
 cancellation after PrintStart, every first-mutation frame prefix, read-only recovery,
-reuse refusal, review mismatch, failed authorization storage, four abrupt process
-exits (reserved, started, pending and uploaded), and competing process confirmations.
+reuse refusal, review mismatch, failed authorization storage, five abrupt process
+exits (reserved, started, pending, uploaded and completed), and competing
+process confirmations.
 The saved-review regression checks two simulated Selects with identical names and
 different wire identities. It rejects the other Select and a disconnect/reconnect
 before confirmation without consuming a permit or sending the photo. It also
@@ -127,9 +113,8 @@ printer journals. No uninstall or physical-store reset is performed for the upda
 
 The simulator UI is not a physical Share-host lifecycle test. Locked-phone behavior,
 actual disconnection during upload, extension termination and physical completion
-remain separate evidence to collect. The first attempt should stay in the foreground.
+remain separate evidence to collect. Keep authorized attempts in the foreground.
 
 Local suites and iOS core typechecking passed, as did the simulator build/run and
 signed physical iPhone app/extension build. `devicectl` confirmed installation of
-Build 14; both embedded bundle versions are 14. Installation did not launch a
-session or submit a print. The physical first attempt remains user-initiated.
+Build 14 at that milestone. Installation did not launch a session or submit a print.

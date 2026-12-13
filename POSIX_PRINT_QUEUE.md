@@ -131,10 +131,13 @@ repositories' checked-out branches:
 - PAPPL: `02050bdbd4b3e610180c0433f47b7bf2c4569e44`.
 - libcups v3.0.3: `f7888eacb576dc13d954c11d0af57af71af3d4a9`.
 
-It applies the existing bounded-copy patch to the private PAPPL snapshot, builds
-static PAPPL/libcups libraries, and links `zink-ipp`. System CUPS is neither
-replaced nor reconfigured. The reference repositories remain untouched. A private
-libcups is needed because this PAPPL revision requires a newer API than macOS's
+The [builder](native/build_posix.py) applies [exact-source patches](native/patch_pappl.py)
+to the private PAPPL snapshot. All platforms enforce the one-copy limit.
+The POSIX build also returns synchronous errors for unsupported raster jobs and
+keeps the bridge alive while clients are connected. The builder links
+`zink-ipp` with static PAPPL/libcups and leaves system CUPS and the reference
+repositories untouched. A private libcups is needed because this PAPPL
+revision requires a newer API than macOS's
 system CUPS. On macOS, the build explicitly targets the host architecture rather
 than upstream's default universal binary, matching the Homebrew libraries.
 
@@ -180,11 +183,19 @@ does not wait six minutes to exercise the deadline itself. As on Windows, a
 canceled future live job must retain its durable claims because cancellation
 cannot promise to retract a job already accepted by hardware.
 
-Local macOS ARM64 validation passed all four captures and both cancellation
+### Recorded validation
+
+The [2026-12-02 native run for `390adf5`](https://github.com/qayshp/zink-probe/actions/runs/46995843564)
+passed on both Mac architectures, Ubuntu x64 and ARM64, Debian 12 ARM64
+and Windows. The [workflow](.github/workflows/native-queue.yml) separates
+direct IPP checks from Linux socket activation and Debian CUPS checks.
+For local activation evidence and reproduction, see
+[macOS launchd](MACOS_PRINT_QUEUE.md#on-demand-capture-verification)
+and [Linux systemd](LINUX_PRINT_QUEUE.md#service-management-and-remaining-work).
+
+At the original milestone, local macOS ARM64 validation passed all four captures and both cancellation
 cases (0.263 s and 2.326 s). The portable suite also passed 658 tests with two
-optional-binding skips. The native workflow now builds and runs these checks
-on both macOS and Ubuntu alongside the existing Windows native job; CI results
-are linked below.
+optional-binding skips.
 
 The [native CI run for ac96185](https://github.com/qayshp/zink-probe/actions/runs/40285698094)
 passed all three platforms. macOS and Ubuntu each completed four captures and

@@ -53,6 +53,9 @@ the private trace retains full identity, capability and configuration replies.
 
 ## Enroll a Select on Windows or Linux
 
+For real jobs, work in a private directory outside the checkout. The sample
+paths for profiles, photos, plans and journals are relative to that directory.
+
 Pair the awake Select in the desktop's Bluetooth settings, then run
 `zink enroll --list`. The list contains locally cached paired candidates whose
 names match a Select. It includes their Classic address and local adapter for
@@ -85,7 +88,11 @@ Explicit `macos`, `linux`, or `windows` must match the running OS.
 
 ## Entirely offline example
 
-These commands work on all three systems and cannot contact a printer:
+Run from the repository root with the virtual environment activated.
+The [example image](examples/image-preparation/source.png) comes with the
+source checkout. In a setup ZIP, substitute a local test image. Use fresh
+output names, stop on any failure and keep the `--simulated` and
+`--transport simulated` options shown. This path uses no Bluetooth.
 
 ```sh
 zink prepare examples/image-preparation/source.png prepared-photo --mode fill
@@ -98,7 +105,8 @@ zink reconcile simulated-job --journal simulated-jobs.sqlite
 
 Open `prepared-photo/preview.html` before planning. Successful simulated
 submission reports `payload_bytes_match: true` and `print_start_count: 1`.
-Repeating submission fails before opening a connection. The terminal
+Repeating submission of **this simulated plan with the same journal**
+exits with code 1 and `SubmissionBlocked` before opening a connection. The terminal
 reconciliation above reads the saved completed record locally.
 
 ## Real job workflow
@@ -126,16 +134,18 @@ zink show photo-job --journal select-jobs.sqlite
 zink reconcile photo-job --profile select-printer.json --journal select-jobs.sqlite
 ```
 
-For the manual route on macOS or with an existing trusted identity record,
-replace `--profile` with `--address PRINTER_MAC --device-id PROTOCOL_DEVICE_ID`
+For the manual route on macOS, [compare both transport identities](FIRST_PRINT.md#get-the-printer-identity-for-desktop-printing)
+first. With verified identifiers, replace `--profile select-printer.json` with `--address PRINTER_MAC --device-id PROTOCOL_DEVICE_ID`
 for `status`, `--device-id PROTOCOL_DEVICE_ID` for `plan`, and
 `--address PRINTER_MAC` for `submit` and `reconcile`. Live preflight uses the
 device ID from the saved plan and verifies it at connection time.
 
 Preparation defaults remain quality 90, baseline JPEG, optimized Huffman and
 4:2:0. Alternate 4:2:2/4:4:4 sampling needs explicit opt-in when planning.
-Quality 100 / 4:4:4 has one earlier physical CAL-03 print; it is not a proven
-visual improvement or an engine quality setting. JPEG bytes transfer unchanged.
+Quality 100 / 4:4:4 worked in [CAL-03](experiments/calibration/CAL03_PRINT.md)
+and the [first Windows queue print](examples/windows-print-queue/FIRST_PRINT.md).
+Those jobs demonstrate acceptance on the tested Select. The visual benefit
+remains unmeasured. JPEG bytes transfer unchanged.
 No PhotoFix, thermal compensation, sharpening, speed or heater controls are added.
 
 ## Persistence and recovery
@@ -212,9 +222,10 @@ dependencies. On Windows, use the `python -m` invocation so the running
 
 ### Automatic updates for a standalone CLI
 
-From a standalone CLI virtual environment, opt in and then set up the per-user
-schedule. Run these commands from the source checkout or extracted desktop
-setup bundle.
+Use a dedicated, non-editable wheel environment. Run these commands from
+the source checkout or extracted desktop setup bundle. On Windows, first
+review the [task removal limitation](WINDOWS_PRINT_QUEUE.md#stage-windows-setup-updates-automatically).
+Manual checks avoid registering a task.
 
 ```sh
 python -m zink_probe.unified_cli update auto enable --channel candidate

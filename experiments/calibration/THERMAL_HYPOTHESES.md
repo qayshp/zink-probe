@@ -74,7 +74,7 @@ describes compensation for both printhead thermal history and heating of the
 medium by other colors within a line. Brian Busch of Zink Holdings also describes
 color-specific temperature sensitivity and interactions between color energies
 in *Temperature Control for Direct Thermal, Three Color, Single-Pass Imaging*,
-[Printing for Fabrication 2019, program pp. xvii–xviii](https://www.imaging.org/common/uploaded%20files/pdfs/Conferences/Print4Fab/2019/Printing%20for%20Fabrication%202019%20Technical%20Program%20and%20Abstracts%20WEB.pdf).
+[Printing for Fabrication 2019, proceedings front matter](https://library.imaging.org/admin/apis/public/api/ist/website/downloadArticle/print4fab/35/1/art00001_1#page=17).
 That abstract reports dependence on print speed, line density and pulse pattern.
 These primary sources make the thermal hypothesis credible; they do not establish
 which compensation or residual errors this Select has.

@@ -4,10 +4,9 @@ This is the Build 13 read-only milestone. [Build 14](../authorization-tests/READ
 adds a separate, explicitly confirmed one-job print path; the diagnostic/recovery
 entry points and their read-only policy described here remain restricted.
 
-**Implemented: native read-only EASession IO, full Share preflight, and saved
-printer-bound drafts. Real printing is disabled.** Native adapter entry points
-are full preflight and read-only saved-job recovery. There is no submit entry
-point or UI switch that enables print writes.
+Build 13 exposed only preflight and read-only recovery through the native
+adapter and added protected printer-bound drafts. The later live submit
+initializer requires an independent one-job permit.
 
 ## Ownership and output policy
 
@@ -171,11 +170,9 @@ Share-host termination during an exchange, and reopening after extension termina
 Successful simulated stream events and SQLite process exits do not establish those
 physical results. No new physical print is authorized here.
 
-Before printing, verify these read-only paths on the phone, then separately review
-how to replace the immutable live read-only policy with an explicit one-job print
-permit bound to the stored UUID/JPEG/device. A future permit must not be recreated
-after uncertainty. One deliberately authorized photo print would then test real
-bulk transfer and completion observations; no further resolution chart is required.
+The Build 14 permit binds the stored UUID, JPEG and device. It cannot be
+recreated after an uncertain outcome. See the [current Share flow and
+physical evidence](../README.md#print-one-photo-from-photos).
 
 Apple references:
 - [EASession](https://developer.apple.com/documentation/externalaccessory/easession)

@@ -1,14 +1,16 @@
 # Select print transaction: offline trace and driver implications
 
-This document preserves the pre-print analysis. A later explicitly authorized
-[CAL-02 first print](experiments/calibration/FIRST_PRINT.md) validates one upload
-and job lifecycle on the physical Select, without the conditional resume commands.
+This document preserves the pre-print analysis. [CAL-02](experiments/calibration/FIRST_PRINT.md)
+later validated upload and completion without conditional resume commands.
+[CAL-03](experiments/calibration/CAL03_PRINT.md) adds physical evidence for
+quality 100 / 4:4:4. Use the [job engine](PORTABLE_JOB_ENGINE.md) for the
+implemented sequence and interruption policy.
 
 2026-10-22. Scope: Android Sprocket 3.0.2921.1 / 74251, Select/GRAND_BAHAMA's
 HPLPP path. This is a static end-to-end trace of app behavior, supplemented by
 execution of original serializers and transfer bookkeeping on synthetic data.
-**No print transaction was sent to a printer.** There is no physical verification
-of upload, queue execution, cancellation, or paper completion.
+The trace itself sent no print transaction and could not verify upload, queue
+execution, cancellation or paper completion.
 
 The [calibration package](experiments/calibration/README.md) contains a known
 JPEG and its original-Android comparison. Source fingerprints are in
@@ -161,9 +163,10 @@ failure/reconciliation behavior. These are actionable even if heater count stays
 unknown. A useful driver can hand firmware a correct JPEG without reconstructing
 its thermal firing algorithm.
 
-Remaining physical questions: acceptance of the independent JPEG; actual need and
-ordering of resume operations; queue/cancel behavior under disconnects; reliable
-completion evidence; geometric mapping/clipping. Firmware scheduling, line-firing
-frequency, native dot pitch, heater count, and thermal-energy control are not
-resolved by this APK path. The calibration package is ready for a later separately
-authorized print, but this trace is not sufficient to claim a tested print driver.
+At this stage physical questions included JPEG acceptance, resume ordering,
+queue and cancellation behavior under disconnects, reliable completion evidence
+and geometric mapping. The two later prints address specific JPEGs and job
+paths. They do not settle recovery for arbitrary failures. This APK path also
+leaves line-firing frequency, native dot pitch and heater count unresolved.
+See the [later firmware analysis](FIRMWARE_THERMAL_TRACE.md) for partial
+evidence about scheduling in a related build.

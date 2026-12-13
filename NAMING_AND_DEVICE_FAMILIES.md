@@ -1,9 +1,11 @@
 # Acronyms, names, and future device families
 
 Reviewed 2026-10-21. This is a research map, not a supported-printer list.
-Only one HP Sprocket Select has been physically validated by this project, for
-identity/status/configuration reads and the documented reversible settings tests.
-No physical printing has been validated. See [VALIDATION.md](VALIDATION.md).
+At that date, [physical checks](VALIDATION.md) on one HP Sprocket Select
+covered identity, status, configuration and reversible settings changes.
+The later [CAL-02](experiments/calibration/FIRST_PRINT.md) and
+[CAL-03](experiments/calibration/CAL03_PRINT.md) prints add evidence for
+the Select only.
 
 ## Evidence and provenance
 
@@ -85,7 +87,7 @@ individual `*Device.java` files in that directory, and
 
 External primary references: [HP Real Life technologies](https://www.hp.com/hpinfo/abouthp/iplicensing/technology/consumer.html),
 [HP A640 guide, Photo Fix](https://h10032.www1.hp.com/ctg/Manual/c01846782.pdf),
-[OpenCV ORB](https://docs.opencv.org/4.13.0/d1/d89/tutorial_py_orb.html),
+[OpenCV ORB](https://github.com/opencv/opencv/blob/4.13.0/doc/py_tutorials/py_feature2d/py_orb/py_orb.markdown),
 [Oracle JNI](https://docs.oracle.com/en/java/javase/21/docs/specs/jni/intro.html),
 and [Bluetooth GATT specification](https://www.bluetooth.com/wp-content/uploads/Files/Specification/HTML/Core-60/out/en/host/generic-attribute-profile--gatt-.html).
 The older HP manual supports the RLT interpretation, not a claim that the Select
@@ -204,15 +206,16 @@ request allowlists; do not broaden Select's guard based only on a similar name.
 | Canon IVY 2 | Separate ivy2-sprocket2 reference implementation | Treat as another backend until protocol equivalence is demonstrated. Reference README reports Raspberry Pi 3b+ testing; that is not our macOS/device validation. |
 | Xiaomi Mi Portable | Separate mi-portable-photo-printer implementation; model XMKDDYJ01HM / MIoT hannto.printer.basil | Distinct authentication/encryption/protocol work, not an HPLPP alias. Reference project claims macOS support and 1040 × 1560 input; independently validate before adoption. |
 
-Reference snapshots: openZinkBooth `8e1df0b`, its wiki `c864f81`,
-ivy2-sprocket2 `b56cbfc`, mi-portable-photo-printer `85335b6`. These are independent
-research sources, not vendored implementations or guarantees of compatibility.
+The original comparison used [openZinkBooth](https://github.com/oliexdev/openZinkBooth)
+`8e1df0b`, [its wiki](https://github.com/oliexdev/openZinkBooth/wiki/Sprocket-200-Bluetooth-Protocol)
+`c864f81`, [ivy2-sprocket2](https://github.com/tylerhahn/ivy2-sprocket2)
+`b56cbfc` and [mi-portable-photo-printer](https://github.com/fliptheweb/mi-portable-photo-printer)
+`85335b6`. No adjacent checkout is required for Zink Probe.
 
-A practical order is Sprocket 200 read-only support first, then verified HPLPP
-ZINK variants, then separate older-protocol or other-vendor backends according
-to hardware availability. PAPPL remains a later integration target. Printing,
-firmware updates, calibration feeds, and potentially auto-printing image uploads
-require their own explicitly authorized milestone; none were performed here.
+If future hardware is available, one research option is to start with read-only
+Sprocket 200 checks, then other HPLPP ZINK variants. The project currently
+targets the Select. PAPPL subsequently became the [queue frontend](STATUS.md).
+This comparison authorized no prints, firmware updates, feeds or image uploads.
 
 ## Open research questions
 

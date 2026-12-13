@@ -202,5 +202,8 @@ TX `48502b01020401`, RX `48502b010f05010c47314c314641323130354152`.
 The returned `G1L1FA2105AR` matched accessory metadata. Thus basic HP+ framing and
 this read-only request are now verified over iOS ExternalAccessory on the actual
 FA printer. See [the transport trace](ios/TRANSPORT_TRACE.md) for the embedded
-Bluetooth-controller analysis and physical evidence; printing remains untested
-on iOS.
+Bluetooth-controller analysis and physical evidence. Build 3 stopped at identity.
+
+The [later iOS record](ios/README.md) distinguishes a user-reported physical
+print through External Accessory from read-only checks and simulated jobs over
+BLE. Development access alone does not settle distribution approval.

@@ -18,8 +18,9 @@ FS code has a similar check. We still lack the Select's exact FA image and the
 authoritative expansion of the letters.
 
 Everything here was offline: no printer connection, debug activation, setting
-change, firmware update, marked JPEG transmission, or print. CAL-03 is unchanged
-and unprinted. Vendor binaries and extracted tables stay in ignored local logs.
+change, firmware update, marked JPEG transmission, or print. The
+[CAL-03 print](experiments/calibration/CAL03_PRINT.md) came later.
+Vendor binaries and extracted tables stay in ignored local logs.
 
 The subsequent [tone and thermal trace](FIRMWARE_THERMAL_TRACE.md) follows these
 mapped components through coefficient generation, heat history, spatial
@@ -287,8 +288,6 @@ under matched requested colors; its labels should retain that qualification.
 
 The normal driver should continue delivering the known JPEG representation and
 let the printer perform temperature-dependent processing. Applying these same
-LUTs on the host could apply a correction twice. The next implementation work
-remains the [portable job engine](DRIVER_ROADMAP.md), with an offline simulated
-printer and transport adapters for macOS, Linux, and Windows. Exact FA acquisition
-and the remaining tone/thermal stages are separate research avenues, not a
-prerequisite for that driver milestone.
+LUTs on the host could apply a correction twice. The subsequent
+[portable job engine](PORTABLE_JOB_ENGINE.md), simulator and desktop adapters
+do not require the exact FA firmware or a complete thermal model.

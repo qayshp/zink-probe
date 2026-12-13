@@ -14,6 +14,27 @@ No jobs reached the physical printer.
 | Surface, Windows 11 ARM64 / Python 3.12.10 | The published Windows bundle's wheel and x64 bridge passed offline preparation, simulated submission, and private loopback IPP capture for both layouts at Normal and High quality. The bridge rejected two copies. | The standalone updater ran when invoked directly with both `python.exe` and `pythonw.exe`. The queue updater verified and staged the full Windows setup ZIP and reported `already_staged` on repeat. A temporary scheduled task registered, but the account had no interactive session for the test, so scheduled execution remains unverified. |
 | ColorBerry, Debian 12 ARM64 / Python 3.11.2 | The installed wheel passed preparation and simulation. The native bridge captured both layouts. A private CUPS instance accepted portrait and landscape single-page jobs. CUPS reported the two-page job canceled and PAPPL reported it aborted, with no extra worker or JPEG. | Temporary systemd user timers exercised both update paths. The CLI installed RC1 from a synthetic older version and throttled the repeat. The queue updater verified and staged the Debian 12 ARM64 archive. |
 
+## Build provenance
+
+The release manifest links the successful [portable build](https://github.com/qayshp/zink-probe/actions/runs/46745161048)
+and [native build](https://github.com/qayshp/zink-probe/actions/runs/46745160758).
+[Staging](https://github.com/qayshp/zink-probe/actions/runs/46747006148)
+used the same commit.
+
+On 2026-12-13, all nine payloads matched their sizes and SHA-256 values in
+`desktop-release.json` and the digests in `SHA256SUMS`. All 17 entries in
+the generic setup ZIP matched files in the tagged source tree byte for byte.
+The Windows setup ZIP contains the original console bridge and lacks the tray
+installer and migration script. See [post-RC1 changes](STATUS.md).
+This was archive inspection only. The clean installs above took place earlier.
+
+There are also failed checks on that SHA. The [tag portable run](https://github.com/qayshp/zink-probe/actions/runs/46747333957),
+[tag iOS run](https://github.com/qayshp/zink-probe/actions/runs/46747333874)
+and [main code scan](https://github.com/qayshp/zink-probe/actions/runs/46745159714)
+show canceled macOS jobs. GitHub reported that the affected jobs could not
+acquire hosted runners. Those runs are incomplete. Use the manifest run IDs
+when assessing the desktop artifacts.
+
 ## Remaining checks
 
 - **macOS.** The system-queue test used `lp`. Print-dialog media and quality

@@ -16,8 +16,9 @@ virtual environment in directories that will remain available after login.
 For the published candidate, extract the desktop setup ZIP and put the matching
 wheel beside its `native` directory. From that folder, install the wheel with
 the image extra. Use your actual wheel filename and bridge path.
-From a source checkout, use `pip install '.[images]'` in the same virtual
-environment. [Downloads and setup checks](DOWNLOADS.md#check-before-installing)
+From a source checkout, replace the wheel installation line with
+`.venv/bin/python -m pip install '.[images]'`.
+[Downloads and setup checks](DOWNLOADS.md#check-before-installing)
 
 ```sh
 python3 -m venv .venv
@@ -95,7 +96,8 @@ To reproduce the idle/wake cycle with the standard one-minute setting:
    additional receipt and an unchanged first receipt. Opening a Print dialog
    during the idle wait can restart the timer.
 
-On Apple Silicon macOS, a temporary on-demand queue stayed registered with
+The 2026-12-02 test on Apple Silicon macOS (recorded in `7bbcee5`,
+after RC1) used a temporary on-demand queue. It stayed registered with
 no bridge process. Two separate submissions to that queue through the system
 CUPS spooler each woke the bridge and produced exactly one capture receipt.
 The second wake had a new process ID. An open HTTP request kept the first
@@ -104,7 +106,7 @@ four seconds and held the connection for seven. A pending IPP job also kept
 the bridge awake after its client disconnected. Canceling that job allowed
 idle exit and created no capture receipt. Both submitted PDFs' receipts recorded
 `bluetooth_opened: false`. Cleanup restored the original CUPS queue inventory
-and default. This exercised the current source build.
+and default. The report does not identify the exact binary digest.
 
 ## Keep the bridge current
 
@@ -122,7 +124,8 @@ agents were removed after validation.
 ## Remove the queue or inspect a setup problem
 
 Use the same binary, layout, port and data-path arguments with `remove` when
-the queue is idle. Include `--on-demand` if you installed with it. Only a matching LaunchAgent and loopback queue are removed.
+the queue is idle. Include `--on-demand` if you installed with it. Only a
+matching LaunchAgent and loopback queue are removed.
 Saved images and diagnostics remain under
 `~/Library/Application Support/Zink Probe` by default. Use a fresh `--root`
 for a reinstall if you want to keep the old data where it is. On setup failure,

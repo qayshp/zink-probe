@@ -1,7 +1,9 @@
 # SELECT-CAL-01: preserved offline calibration package
 
-The current revision is [SELECT-CAL-02](REVISION_2.md), with images and a separately
-authorized one-sheet experiment. This document retains CAL-01 history.
+For geometry and clipping see [CAL-02](REVISION_2.md) and its
+[first print](FIRST_PRINT.md). For matched color and thermal patterns see
+[CAL-03](REVISION_3.md) and its [actual print encoding](CAL03_PRINT.md).
+This document retains CAL-01 history.
 
 Prepared 2026-10-22 as an offline-only package. CAL-01 was not sent to a printer.
 The later CAL-02 experiment has separate explicit permission for one physical

@@ -5,6 +5,11 @@ operator confirmed the printer was connected to a micro-USB charger and would no
 be available to change physical conditions. No print, configuration write, clock
 write, reset, trigger action, firmware operation, or authentication change was sent.
 
+This is the initial snapshot. The [research guide](RESEARCH.md) points to
+later evidence on tag 13, BornOnDate, charging, clock sync and physical prints.
+Its [BLE follow-up](experiments/ble-printing/README.md) also distinguishes
+the observed connection level from the permissions inferred in FS firmware.
+
 ## Main results
 
 1. Downloaded the Select's own 227-byte binary capability table over BLE and

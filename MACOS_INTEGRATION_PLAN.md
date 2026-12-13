@@ -1,9 +1,10 @@
 # macOS File → Print integration proposal
 
-Prepared 2026-11-18. Updated 2026-12-01 after the first clean release-candidate
-test. Two temporary capture queues completed through system CUPS using `lp`.
-An idle worker restart preserved its output without replay. The existing queues
-and default were preserved. No printer connection was opened. [RC1 validation](DESKTOP_RELEASE_VALIDATION.md)
+Proposed 2026-11-18. The [RC1 check on 2026-12-01](DESKTOP_RELEASE_VALIDATION.md)
+covered two temporary capture queues through system CUPS using `lp` and an
+idle LaunchAgent restart. A [post-RC1 on-demand test](MACOS_PRINT_QUEUE.md#on-demand-capture-verification)
+on 2026-12-02 also covered wake, idle exit and pending work. Neither
+test opened Bluetooth.
 
 For setup today, use the [unified CLI](UNIFIED_CLI.md#real-job-workflow) for
 direct Bluetooth submission or the [capture queue installer](MACOS_PRINT_QUEUE.md)
@@ -36,17 +37,16 @@ iOS BLE investigation need not block macOS integration or replace that backend.
 | Borderless / Preserve edges | Both registered layouts completed one paperless RC1 job each through system CUPS | macOS print-dialog presentation and user defaults |
 | Local service/queue installer | The temporary RC1 LaunchAgents and queues installed and removed cleanly. The idle Preserve edges restart preserved saved output. | Packaged upgrade/removal and logout/login lifecycle |
 
-The [POSIX foundation](POSIX_PRINT_QUEUE.md) deliberately builds private PAPPL
-and libcups versions without replacing macOS's system CUPS. Its current executable
-still depends on host package-manager libraries; it is not a redistributable app.
-The [current macOS artifacts](https://github.com/qayshp/zink-probe/actions/runs/46135634286)
-still use libraries from a standard Homebrew installation. Read-only inspection on
-this development Mac found macOS 27.2.1, an Xcode tools
-directory, and the system `lpadmin`/`lpstat` tools. The printer listing contained
-an existing Xerox queue and no Select queue. That observation is local and dated;
-it does not establish support on older macOS versions or Intel Macs.
+The [POSIX foundation](POSIX_PRINT_QUEUE.md) builds private PAPPL and
+libcups versions without replacing macOS's system CUPS. The
+[native CI builds](POSIX_PRINT_QUEUE.md#recorded-validation) still rely
+on Homebrew libraries. The Apple Silicon system-spooler checks do not
+establish Intel Print-dialog support or a minimum supported macOS version.
 
 ## Architecture to retain
+
+The capture route ends at the preparation worker. The final Bluetooth
+step and the setup/status app below are proposed for live queue support.
 
 ```text
 Mac application → macOS print system → loopback IPP endpoint
@@ -89,14 +89,14 @@ distinction; continuous printing while logged out is outside the first pilot.
 For a packaged app, use a helper bundled in the app and registered through
 [`SMAppService`](https://developer.apple.com/documentation/servicemanagement/smappservice).
 Apple supports that API for login items, launch agents and launch daemons on
-macOS 13 and later. A development capture installer may use an ordinary user
-launch-agent property list first, but it should be disposable integration scaffolding,
-not the public installation experience. Queue registration is a separate system
+macOS 13 and later. The [development installer](native/install_macos_capture.py)
+already writes a user LaunchAgent property list and optionally registers a
+socket for on-demand activation. Queue registration is a separate system
 print-configuration action; request administrator authorization only if the
 actual host requires it. Do not embed passwords or add a permanent root service.
 
 Bluetooth permission is a separate implementation gate. The existing Python
-worker currently owns IOBluetooth, and the permission granted to a development
+CLI uses IOBluetooth, and the permission granted to a development
 launcher cannot be assumed to transfer to a new signed app/helper. Use stable
 bundle identifiers and executable locations, supply the appropriate purpose
 string, and invoke the same packaged worker for an explicit read-only setup check

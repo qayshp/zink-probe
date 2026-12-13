@@ -116,8 +116,8 @@ or incorrect user operation.
 
 Build 3 gives both buttons explicit independent styles (`bordered` for passive,
 `borderedProminent` for identity) and distinct accessibility identifiers. The
-identity wire logic and seven-byte allowlist are unchanged. Signed build and
-installation are checked separately from the pending physical tap/response test.
+identity wire logic and seven-byte allowlist are unchanged. The physical
+result below verifies the corrected control on the tested phone.
 
 
 ## Physical identity exchange succeeded — build 3
@@ -143,10 +143,9 @@ reliability, other printer models or App Store distribution approval.
 
 The exact reply is pinned in the Swift regression test, which already exercises
 every two-part split of this frame. The preceding identity implementation and UI
-fix commits both passed the dedicated iOS CI workflow. Next potential milestone:
-a similarly bounded read-only status request, followed by an iOS transport
-abstraction; neither requires printing. No additional request was run in this
-result-recording step.
+fix commits both passed the dedicated iOS CI workflow. The later
+[status request](README.md#physical-status-validation--2026-10-26) and
+[accessory adapter](accessory-tests/README.md) have separate records.
 
 
 ## Physical Share extension firmware exchange succeeded — Build 11

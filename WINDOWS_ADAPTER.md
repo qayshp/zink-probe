@@ -4,11 +4,12 @@
 Classic Bluetooth RFCOMM channel 2. `zink-windows-check` exposes only read-only
 printer inspection. This does not install an OS print queue.
 
-Two real read-only inspections and reconnection now pass on ARM64 Surface after
-pairing through Windows settings. The [hardware report](experiments/windows-adapter/README.md)
+On 2026-10-25, an ARM64 Surface completed two read-only inspections with
+a fresh connection each time after pairing through Windows settings.
+The [hardware report](experiments/windows-adapter/README.md)
 includes the independent 70-request/70-reply audit. A subsequent
 [physical photo through the Windows IPP queue](examples/windows-print-queue/FIRST_PRINT.md)
-now validates this adapter with the portable engine: one quality-100/4:4:4 job,
+validated this adapter with the portable engine using one quality-100/4:4:4 job,
 complete acknowledgement, printing observed, one-page increment and a
 user-confirmed sheet. Physical fault and cancellation cases remain untested.
 
@@ -47,7 +48,7 @@ profile works with the CLI and as `-DeviceConfig` for the Windows queue
 installer. Status verifies the stored identity and model again after connecting.
 
 For manual diagnostics with a trusted address and protocol device ID, run
-`zink-windows-check --address PRINTER_MAC --device-id PROTOCOL_DEVICE_ID`.
+`.\.venv\Scripts\zink-windows-check.exe --address PRINTER_MAC --device-id PROTOCOL_DEVICE_ID`.
 
 `--adapter` accepts a local radio MAC and is required if the target is paired
 on multiple radios.
@@ -118,8 +119,11 @@ job engine for a separately authorized submission.
 - Input/output calls are bounded to 64 KiB, with a default 4 KiB host write chunk.
   This is not the Bluetooth MTU; diagnostics report `mtu=null`. `native_writes`
   counts send attempts, including would-block attempts, and `tx_bytes` counts
-  bytes accepted by the socket. Readiness polling may add latency; actual bulk
-  throughput needs separately authorized hardware measurement.
+  bytes accepted by the socket. The [first Windows transaction](examples/windows-print-queue/FIRST_PRINT.md#recorded-transaction)
+  transferred 777,668 JPEG bytes in 780 chunks. Its 54.48 seconds from claim
+  to upload acknowledgment includes protocol overhead and waiting for replies.
+  The separate effects of polling, the Bluetooth link and printer processing
+  remain unmeasured.
 
 ## Library and tests
 

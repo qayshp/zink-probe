@@ -3,8 +3,8 @@
 This records the Build 12 milestone. See [Build 13 native adapter and durable
 binding](../accessory-tests/README.md) for the subsequent read-only integration.
 
-The Share extension now wires the complete submission coordinator to an immutable
-review and explicit confirmation screen. **Real printing remains disabled.** The
+The Build 12 Share extension wired the complete submission coordinator to an immutable
+review and explicit confirmation screen. This simulation stays isolated from real printing. The
 simulation actor owns its memory peer privately and accepts no transport callback,
 accessory or destination selector. Sharing, preparing and reviewing create no job
 and send no simulation requests. The existing manual firmware connection test is
@@ -77,28 +77,13 @@ automatically resumes after termination. There is no saved-job browser or shared
 App Group store. Read-only recovery currently applies to the confirmed review in
 the current UI; reopening the database alone cannot submit anything.
 
-## Before a real iOS print
+## What followed the simulation
 
-1. Choose durable live storage and lifecycle ownership. Bind one saved job and
-   its frozen JPEG to the actual canonical printer ID. App/extension access must
-   use the same live store if both can submit; app uninstall/storage removal and
-   other hosts cannot be solved by a local SQLite claim.
-2. Add the native EASession submission adapter, driving the coordinator serially
-   with partial writes, framed reads, monotonic deadlines and terminal closure.
-   Bind the explicit confirmation to that printer, image and one-copy job. Keep
-   the live path separately gated from simulation and clock sync separate.
-3. Test the complete extension preflight on the phone. Main-app preflight and
-   extension firmware reads passed physically; full extension preflight has not.
-4. Verify foreground Share-host cancellation, host dismissal, interruption,
-   memory use and journal recovery on the phone. Short firmware reads do not
-   establish that a larger transfer survives the extension's lifetime.
-5. With explicit authorization, print one chosen photo and check transfer replies,
-   completion/counters and physical ejection. Real firmware timing and observed
-   print states may require conservative tuning; timeout must remain uncertain,
-   never trigger automatic resubmission.
-
-A controlled print is valuable once these integration gates are met: it tests
-iOS bulk transfer and end-to-end delivery, which simulations cannot prove. A print
-now would require connecting a live submission writer that this build deliberately
-does not contain. It would add paper cost before resolving those integration gaps.
-Another resolution chart is not needed to validate this software path.
+A bulk upload from a short-lived Share host needed protected, durable photo
+storage and a separately authorized native stream owner. Short firmware reads
+alone could not establish that the host would survive the transfer.
+[Build 13](../accessory-tests/README.md) added binding, the native read-only
+adapter and physical Share preflight. [Build 14 and later](../authorization-tests/README.md)
+added one-use submission and saved-printer verification. The reported physical
+print leaves interruption, locked-phone behavior and host termination during
+transfer open. A timeout must never trigger automatic resubmission.

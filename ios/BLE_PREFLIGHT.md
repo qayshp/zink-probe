@@ -1,9 +1,11 @@
 # Build 16: read-only native BLE preflight UI
 
 Build 16 exposes the [native BLE coordinator adapter](BLE_SUBMISSION.md) in
-Select Probe and its Share extension. BLE submission remains unconditionally
-disabled before authorization or radio creation. The new screen has no print,
-clock, settings, recovery or saved-job action.
+Select Probe and its Share extension. In those targets, attempts to submit
+over BLE stop before authorization or radio creation. The BLE preflight
+screen has no print, clock, settings, recovery or saved-job action. The
+[separate Pilot app](BLEOnlyProbe/README.md#one-sheet-ble-pilot) is the
+only build with an opt-in BLE print path.
 
 ## Run the check
 

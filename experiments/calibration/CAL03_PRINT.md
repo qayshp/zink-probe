@@ -100,8 +100,8 @@ tails. It does not establish the sign of every internal firmware coordinate.
 The chart artwork itself needed no further change. The encoding upgrade avoids
 the large known chroma-subsampling loss in one-pixel CMY patterns. A photograph
 or scan can now be compared against this exact decoded JPEG; requested CMY still
-does not prove isolated dye activation, and the print has not yet been measured
-for contrast, color, or thermal effects.
+does not prove isolated dye activation. Later photos provide exploratory
+comparisons, without calibrated measurements of contrast, color or thermal effects.
 
 The portable engine incorporates the practical lessons: validate UTF-8 job-name
 bytes before allocation, preserve durable pending state, distinguish upload from

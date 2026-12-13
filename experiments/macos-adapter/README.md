@@ -135,8 +135,8 @@ uncertain and is never resent. These jobs remain wholly simulated.
 
 The macOS CI legs additionally install PyObjC and check delegate metadata without
 opening Bluetooth. Existing diagnostics, calibration senders, and their spent
-physical-print claims are unchanged. General photo preparation, native Linux and
-Windows transports, and print-queue/IPP/PAPPL integration remain future work.
+physical-print claims are unchanged. [Later work](../../STATUS.md) added
+photo preparation, Linux and Windows transports and PAPPL queues.
 
 Local validation: **420 tests passed**, including 32 adapter cases and the native
 metadata check; all 11 separate calibration transcript tests passed. Lint and

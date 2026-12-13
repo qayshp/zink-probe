@@ -54,8 +54,8 @@ does not yet simulate those physical boundaries. This photograph supplies a
 qualitative repeat observation, not new per-edge measurements or proof of the
 firmware's exact scaling/offset mechanism.
 
-A useful future driver option is an explicit **preserve edges / safe area** mode
-that insets content, plus an approximate physical-edge overlay in the preview.
+This observation motivated the later [Preserve edges mode](../../PRESERVE_EDGES.md)
+with an image inset and preview-only guide.
 Borderless fill and content preservation should remain separate choices. Do not
 silently apply the first calibration sheet's asymmetric offsets to all photos,
 units or paper packs. The submitted image dimensions remain 768 × 1152.

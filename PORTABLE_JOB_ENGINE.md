@@ -1,15 +1,14 @@
 # Portable single-job engine
 
-Updated 2026-10-25. The `zink_probe.jobs` library runs without native Bluetooth or
+The [`zink_probe.jobs` library](src/zink_probe/jobs) runs without native Bluetooth or
 image-processing dependencies on macOS, Linux, and Windows. It implements
 preflight, one job allocation, job properties, sequential JPEG upload, status
 observation, durable local records, and read-only reconciliation. A deterministic
 simulated printer exercises the byte-stream boundary. This is the shared engine
 milestone from [the driver roadmap](DRIVER_ROADMAP.md).
 
-**One physical photo through the Windows adapter and OS print queue now passes.**
-The [first Windows print report](examples/windows-print-queue/FIRST_PRINT.md)
-records quality 100 / 4:4:4, complete upload acknowledgement, printing observed,
+The [first Windows queue print report](examples/windows-print-queue/FIRST_PRINT.md)
+from 2026-10-25 records quality 100 / 4:4:4, complete upload acknowledgement, printing observed,
 a one-page counter increment, idle completion and the user's confirmation of
 the sheet. Physical printing through the macOS/Linux adapters remains unvalidated.
 The [Linux socket adapter](LINUX_ADAPTER.md) is implemented with read-only BlueZ
@@ -19,9 +18,8 @@ records the initial pairing issue and successful checks. The [Windows adapter](W
 passes simulated jobs, native ARM64 Windows interface tests and two real
 read-only Select connections; its [hardware evidence](experiments/windows-adapter/README.md)
 records successful inspection/reconnection after ordinary Windows pairing.
-The [macOS stream adapter](experiments/macos-adapter/README.md) now passes real
-read-only checks and simulated jobs through its native callback facade. Physical
-printing through this adapter/engine combination remains untested.
+The [macOS stream adapter](experiments/macos-adapter/README.md) passed real
+read-only checks and simulated jobs through its native callback facade.
 The existing macOS diagnostic command retains its deny-by-default write policy.
 `zink-simulate` uses only the simulated printer; `zink-macos-check` opens real
 read-only sessions. Physical CAL-02 and CAL-03 were sent with their separately
@@ -29,22 +27,24 @@ bounded experimental senders, not the new library.
 
 ## Use without a printer
 
-Install the portable core and test tools with Python 3.11 or later:
+From the checkout with an activated Python 3.11+ virtual environment, run
+the core tests and simulate the committed CAL-03 payload.
 
 ```sh
-python -m pip install -e '.[dev]'
+python -m pip install -e ".[dev]"
+python -m pytest -q tests/test_jobs.py
 zink-simulate experiments/jpeg-quality/q100-444-optimized.jpg \
   --journal logs/simulated-jobs.sqlite \
   --name SELECT-CAL-03 --allow-alternative-sampling --encoder-quality 100
-python -m pytest -q
 ```
 
 The simulator reports `simulated: true`, the local and remote job IDs, final
 state, acknowledged bytes, encoding metadata, and whether reconstructed upload
 bytes equal the input. It writes a local journal and never opens Bluetooth or a
 network connection. Each invocation creates a new local UUID for its simulated
-job. macOS hardware diagnostics now install with `.[macos,dev]`; hardware
-dependencies have moved into the `macos` optional dependency group.
+job. For the broader test suite, include `images` and the platform extras
+listed in the [CI workflow](.github/workflows/ci.yml). Otherwise tests
+requiring Pillow or optional platform bindings can be skipped.
 
 ## Interfaces and responsibilities
 
@@ -102,6 +102,12 @@ UTF-8 name byte limit, an unpaused configuration, an idle empty queue, zero
 system flags, battery state, and page/calibration counters. The initial battery
 threshold is 30%, matching the bounded calibration experiments. Unsupported or
 missing information produces `not_submitted` without a print mutation.
+
+In particular, a successful status read can show an idle printer with
+[`time_invalid` bit 0](ios/PrintCore/README.md#physical-build-9-result-clock-validity-flag)
+set. The [desktop engine](src/zink_probe/jobs/engine.py) requires zero flags.
+It will not set the clock as part of submission. Clock sync changes the
+printer and requires a separate explicit action.
 
 The **16-byte advertised name limit** on the tested Select matters. The first
 CAL-03 name was 22 bytes and was rejected; the new engine tests ASCII and
@@ -229,9 +235,10 @@ Native callback-facade tests run on all runners; macOS also checks the real PyOb
 delegate buffer metadata without opening Bluetooth.
 Live results are available in [GitHub Actions](https://github.com/qayshp/zink-probe/actions/workflows/ci.yml).
 
-CI establishes software behavior on those runners. It does not validate their
-Bluetooth stacks, pairing, printer communication or paper output. Separate local
-read-only validation covers the macOS, Linux and Windows adapters. [General image preparation](IMAGE_PREPARATION.md) is implemented.
-The [unified preparation/status/submission CLI](UNIFIED_CLI.md) is implemented; physical printing
-through the new adapters requires separate authorization and validation.
-OS queue/IPP/PAPPL integration is later work.
+CI establishes software behavior on those runners. It does not validate pairing,
+printer communication or paper output. The [unified CLI](UNIFIED_CLI.md) and
+the [PAPPL worker](src/zink_probe/ipp_worker.py) share the engine and
+[image preparation](IMAGE_PREPARATION.md). The [Windows queue](WINDOWS_PRINT_QUEUE.md)
+can submit live jobs. The [macOS and Linux queue installers](POSIX_PRINT_QUEUE.md)
+create capture destinations that stop before Bluetooth. For each path,
+distinguish simulated execution, capture receipts and physical confirmation.

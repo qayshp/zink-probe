@@ -217,16 +217,17 @@ that matrix cannot validate Bluetooth hardware behavior.
 
 ## Next bounded step
 
-Build a separate, read-only native **CoreBluetooth** path on iPhone (including
-the Share extension if available there), reusing the tested message parsers and
-durable job core without exposing job submission. Verify discovery, identity,
-security level, status and capabilities without External Accessory. Implement
-fragmentation and acknowledgement handling with offline tests for packet limits,
-sequence errors, disconnects and uncertain writes. Respect both the printer's
-protocol budget and the actual platform write limit.
+**Follow-up.** The [physical iPhone checks](../../ios/ble-tests/PHYSICAL_VALIDATION.md)
+answered the read-only access question below in both the app and Share extension.
+See the [simulated transfer results](../../ios/BLE_SUBMISSION.md) and the
+[standalone pilot](../../ios/BLEOnlyProbe/README.md#one-sheet-ble-pilot)
+for subsequent work. Physical BLE submission remains unverified.
 
-That would answer the most important remaining nonprinting question: can our
-own iPhone app use the Select's BLE service with the required session access,
-independently of the known-working iAP route? Actual allocation/upload/printing
-would require a later separately authorized test. BLE App Store eligibility and
-manufacturer-policy questions are not established by these protocol findings.
+The original plan separated two risks. A read-only native CoreBluetooth path
+would test discovery, identity, security level, status and capabilities without
+External Accessory. Offline tests would cover fragmentation, acknowledgements,
+packet limits, sequence errors, disconnects and uncertain writes. Both the
+printer's protocol budget and the actual platform write limit apply.
+
+Actual allocation, upload and printing require a separately authorized test.
+BLE App Store eligibility and manufacturer policy remain separate questions.

@@ -28,8 +28,9 @@ python3 -m venv .venv
 ```
 
 Run the install command beside the downloaded wheel and use its actual
-filename. From a source checkout use `pip install '.[linux]'` in that
-environment. Use `[images,linux]` to prepare photos or submit them through
+filename. From a source checkout replace the wheel line with
+`.venv/bin/python -m pip install '.[linux]'`.
+Use `[images,linux]` to prepare photos or submit them through
 the unified CLI. [Desktop downloads](DOWNLOADS.md)
 
 Wake the Select and pair it in your Linux Bluetooth manager. If an unpaired
@@ -50,7 +51,7 @@ profile. Status rechecks the model and ID before reading capabilities,
 configuration and status. Keep the profile and raw logs private.
 
 For manual diagnostics with a trusted address and protocol device ID, run
-`zink-linux-check --address PRINTER_MAC --device-id PROTOCOL_DEVICE_ID --sessions 1`.
+`.venv/bin/zink-linux-check --address PRINTER_MAC --device-id PROTOCOL_DEVICE_ID --sessions 1`.
 
 The dedicated `zink-linux-check` command defaults to two fresh connections
 with a two-second gap. `--sessions 1` or `3`
@@ -191,8 +192,11 @@ its limits are recorded in [the experiment report](experiments/linux-adapter/REA
   the Linux pip extra cannot add missing compiled-in socket support. Successful
   simulation cannot supply missing radio hardware.
 
-Linux-native BLE identity discovery, managed printer profiles and automatic
-pairing remain separate work. The Linux [CUPS queue](LINUX_PRINT_QUEUE.md)
+[`zink enroll`](UNIFIED_CLI.md#enroll-a-select-on-windows-or-linux) can
+save a profile from a paired Classic device. The two physical inspections
+predate enrollment. Verify that a fresh profile works with `zink status`
+on hardware before claiming that flow. The adapter does not discover BLE
+identities or pair devices automatically. The Linux [CUPS queue](LINUX_PRINT_QUEUE.md)
 currently captures to disk. Physical bulk-upload throughput, print output
 and mid-print radio-loss behavior through this adapter remain unverified.
 

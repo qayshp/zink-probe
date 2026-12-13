@@ -111,14 +111,24 @@ Pilot build and hides its print history from the read-only UI. Keep the earlier
 installation available until you have reviewed any unresolved print. The new
 Pilot's history starts empty.
 
-For a first-device check, use an iPhone that has never been paired to this
-Select. Install the development build, grant Bluetooth when prompted, and
-record whether **Find a Select** can discover the awake printer and **Check
-printer** completes read-only preflight. The installed-bundle name, permission
-prompt, discovery, ready status, and one-sheet result are separate observations.
-The named scheme has been built unsigned, and the app and Share identities were
-verified in the packaged bundles. Its installation and first discovery on a
-fresh phone still need this physical check.
+### First-device check without paper
+
+[Issue #9](https://github.com/qayshp/zink-probe/issues/9#issuecomment-7325134332)
+records the named scheme and separate bundle IDs at `1bfa5b1` (2026-12-01).
+Unsigned packaging and side-by-side simulator launch passed. The remaining
+check requires permission to install on an iPhone that has never paired to
+this Select. Keep existing pairings and journals intact.
+
+1. Record the source revision, build, iOS version, app and Share labels.
+   Check that the Pilot app offers **Prepare one BLE print** and its Share
+   extension only offers diagnostics.
+2. In the app open **Prepare one BLE print**. No photo is needed. Use **Find a
+   Select** with the printer awake. Record permission and any pairing prompts,
+   discovery and the result of **Check [printer name]** separately. Redact
+   personal names and device IDs.
+3. Stop after the read-only check. A clock-invalid response establishes a
+   connection but blocks readiness. Clock sync writes to the printer and needs
+   separate authorization. Keep the one-sheet trial separate too.
 
 For an unsigned build to inspect, use the named scheme on the command line:
 
@@ -129,6 +139,9 @@ xcodebuild -project ios/BLEOnlyProbe/BLEOnlyProbe.xcodeproj \
 ```
 
 ### First physical trial
+
+Only proceed with explicit approval for one sheet. Check any unresolved
+attempt in the previous installation or another app before starting.
 
 1. Use a small, known image and one awake Select with paper loaded.
 2. Open **Prepare one BLE print** and tap **Choose photo**. Select an image,
@@ -213,6 +226,10 @@ The phone had previously discovered this Select. First-time onboarding, image
 upload, and one-sheet BLE printing still need a physical trial. This session
 sent no print command or JPEG to the printer.
 
+The [Build 4 record](https://github.com/qayshp/zink-probe/commit/35343a65c47227d5ad90cfcfcc9c907a40b95a9c)
+predates manual rotation (`6ba70bf`), the revised draft UI (`1409551`) and
+the named Pilot scheme. It does not identify what is installed today.
+
 The current main-app workflow is ready for a controlled trial. A small
 outside-user pilot still depends on seeing one photo transfer over BLE, exactly
 one sheet emerge, and the app report an outcome consistent with that result.
@@ -224,7 +241,10 @@ The [screen tests](Tests/BLEPilotUITests.swift) exercise the regular pilot
 view and journal with a synthetic photo and an in-memory printer. The fixture
 supplies Bluetooth discovery and packet I/O so the clock and print coordinator
 still process the real protocol. It is compiled only into the opt-in debug
-simulator app. Run against an explicitly chosen, booted simulator:
+simulator app. From the repository root on a Mac with Xcode and an iOS
+simulator runtime, set `SIMULATOR_ID` to the UDID of a dedicated, booted
+test simulator from `xcrun simctl list devices booted`. The tests use local
+fixture storage. Run only against that simulator.
 
 ```sh
 xcodebuild -project ios/BLEOnlyProbe/BLEOnlyProbe.xcodeproj \

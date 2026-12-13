@@ -34,7 +34,9 @@ configured Python package index.
 
 Open **Windows PowerShell** as administrator under the account that will print.
 Change to the extracted folder containing `Install-SelectQueue.ps1`. The printer
-can stay off for setup and capture.
+can stay off for setup and capture. On an existing installation, first
+[check the queue mode and task](#upgrade-existing-console-window-queues).
+Port 8631 was used for **live** printing in the original setup.
 
 ```powershell
 .\Install-SelectQueue.ps1 -Preflight
@@ -121,9 +123,14 @@ validation and removal. If the capture port is custom, also pass it as
 
 ## Using the tray icon
 
+This section requires the post-RC1 windowless build. Check the
+[setup bundle](DOWNLOADS.md) and installed tasks before troubleshooting a
+missing icon. Each queue still needs its own listener. Installing only the
+tray leaves existing console-window listeners unchanged.
+
 Print from **File → Print** as usual. To see both queues, click the printer
 icon near the Windows clock. Check **Show hidden icons** if it is tucked away.
-On Surface the two entries are **Borderless - Print** for physical output
+For example, Surface used **Borderless - Print** for physical output
 and **Preserve edges - Capture only** for local previews. Opening the menu
 or inspecting a queue submits no job. The menu lists the layouts and modes you actually
 installed, so its entries may differ. Click a queue's **Open print queue** to
@@ -179,6 +186,13 @@ default printer, saved job records and PowerShell policy were preserved.
 The check submitted zero jobs. The original task definitions were saved
 in the installing user's `%LOCALAPPDATA%\ZinkProbe\startup-backups` directory.
 
+That migration retained a legacy **live** Borderless task named
+`ZinkProbe-Select` on port 8631. A fresh installation uses that same
+name and port for capture. Verify the actual mode, queue and endpoint
+before submitting anything. The migration check did not establish a clean
+next sign-in. At a normal sign-in, check for one tray icon, no console windows
+and the expected listeners without submitting a job.
+
 ## First physical print
 
 1. Load the Select with its photo paper, wake it, and stay signed in on
@@ -197,7 +211,7 @@ layout and resamples it to 768 × 1152 before JPEG encoding. The printer can los
 some content near the edge even if the preview looks complete. An optional
 [Preserve edges queue](PRESERVE_EDGES.md#windows-file--print-option) now insets the
 whole rendered page on white, while the original queue keeps borderless fill.
-That second queue is now installed on Surface **in capture mode only** as
+That second queue was installed on Surface **in capture mode only** as
 **HP Sprocket Select (Preserve edges) (capture)**. Its portrait/landscape Windows
 spooler checks passed; see the [installation evidence and previews](examples/windows-preserve-edges/README.md).
 It saves prepared pages locally and has not physically printed.
@@ -306,7 +320,9 @@ check the device and investigate uncertain work first. An aborted job with no
 final receipt may mean a stopped worker, not that the printer received nothing.
 
 If the queue is unavailable, check the corresponding task and listener first.
-The borderless live defaults are below. Capture uses `ZinkProbe-Select` and
+The defaults below are for **new installations**. See the
+[legacy exception](#upgrade-existing-console-window-queues) before using
+them on an upgraded host. Borderless capture uses `ZinkProbe-Select` and
 `8631`. The Preserve edges profiles use `ZinkProbe-Select-PreserveEdges-Live`
 and `8642` for live, or `ZinkProbe-Select-PreserveEdges` and `8632` for capture.
 
@@ -377,6 +393,11 @@ name, command, and resolved SID. For a manual queue update without a schedule,
 use `update check` or `update download` with `--target windows-setup` and
 `--channel candidate` in the standalone CLI. [CLI update commands](UNIFIED_CLI.md#desktop-updates)
 
+The [bridge migration script](native/Update-SelectBridgeWindow.ps1) resolves
+account names to SIDs. That check is separate from the raw-name comparison
+in the [update scheduler](native/schedule_queue_updates.py). A successful
+bridge migration therefore leaves scheduler removal unverified.
+
 ## Implementation and reproducibility
 
 [`native/select-app.c`](native/select-app.c) supplies PAPPL's raster callbacks.
@@ -404,12 +425,9 @@ spooler test is separate from that CI evidence.
 
 ## macOS and Linux foundation
 
-The [native macOS/Linux build and capture tests](POSIX_PRINT_QUEUE.md) now use
-the same IPP frontend, preparation and job engine. Both platform builds pass
-loopback raster/preparation and cancellation tests. Next install the correct
-user service and register a local IPP queue with macOS's print system. A subsequent
-[Linux capture milestone](LINUX_PRINT_QUEUE.md) now installs a user service and
-CUPS queue on ColorBerry, with actual PDF captures and restart checks. Its
-documented failure-status mismatch must be resolved before live Linux printing.
-Validate remaining OS behavior and recovery before a separately authorized sheet.
-Linux uses BlueZ; macOS uses its existing IOBluetooth/PyObjC backend.
+The [macOS and Linux builds](POSIX_PRINT_QUEUE.md) share the IPP frontend and
+Python worker. Both have capture-only CUPS installers and optional socket
+activation in development builds. See [macOS capture](MACOS_PRINT_QUEUE.md)
+and [Linux capture](LINUX_PRINT_QUEUE.md) for OS-specific checks and remaining
+failure and recovery cases. Windows live acceptance does not establish live
+support through either CUPS queue.

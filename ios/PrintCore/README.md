@@ -1,4 +1,4 @@
-# Swift upload core — offline milestone
+# Swift print core and validation history
 
 For current first-print instructions and physical evidence, see the
 [iOS setup guide](../README.md). This file records the core's development
@@ -11,8 +11,7 @@ submission in an opt-in build. The coordinator resolves the optional message
 bound after negotiation and before any job claim. BLE sessions also have a
 bounded opening allowance.
 
-This is the first native Swift print-transaction component for eventual iOS
-Share-sheet printing. It ports the payload sequencing in
+The Swift core ports the payload sequencing in
 `src/zink_probe/jobs/model.py::UploadPlan`. The core has no ExternalAccessory,
 network or Bluetooth dependency. Build 12 includes it in the app and Share targets
 for an explicitly confirmed **simulation-only** flow. Build 13 adds a native
@@ -40,20 +39,13 @@ Local Swift tests passed; this suite is included in iOS CI.
 
 ## Current submission status
 
-The complete offline coordinator is implemented below. Its prepared-image validator,
-preflight, journal, framed upload and completion/recovery paths run together against
-an in-memory printer. Build 12 links the coordinator, upload and journal into the
-app and Share extension, with an immutable review and explicit confirmation screen.
-`SimulatedSubmission` owns a fixed in-memory peer: it accepts no transport or writer
-from the UI. Its writes cannot reach the independent read-only accessory probe.
-Their physical connection/read tests are documented separately. Build 13 now adds
-the native read-only stream owner and durable real-device binding, described in
-[accessory adapter validation](../accessory-tests/README.md). Full physical extension
-preflight subsequently passed in the user's Build 13 report; long-running lifecycle
-behavior remains to verify. Build 14 now offers a separate explicitly confirmed
-one-copy attempt; physical iOS image transfer/printing remains unverified.
+Select Probe Share has [one user-reported physical print](../README.md#build-14-explicitly-confirmed-one-photo-submission).
+The BLE Pilot has [physical validation through canceled review](../BLEOnlyProbe/README.md#physical-validation-without-paper).
+Both transports have offline transfer tests. Physical BLE output and reliability
+under interruption remain open. A protocol-complete outcome never proves ejection.
 
-Run from the repository root with Python 3.12 or newer (or the project venv):
+For the upload-plan comparison alone, run from the repository root on macOS
+with Swift and the project Python environment (CI uses Python 3.12).
 
 ```sh
 mkdir -p build
@@ -66,7 +58,7 @@ build/ios-upload-tests build/ios-upload-fixtures.json
 
 `JobJournal.swift` adds SQLite-backed claims and `TrackedUpload`, which owns a
 fresh upload plan. It commits the pending request's opcode and SHA-256 **before
-returning bytes to the future transport**. Accepted replies save the printer job
+returning bytes to the transport**. Accepted replies save the printer job
 ID, handle and acknowledged offset. Records also bind the local UUID, device
 identity, JPEG hash and length. The original job rows do not store image bytes;
 Build 13's separate `prepared_bindings` table stores the frozen JPEG for bound drafts.
@@ -74,25 +66,23 @@ Build 13's separate `prepared_bindings` table stores the frozen JPEG for bound d
 SQLite `BEGIN IMMEDIATE`, FULL synchronous transactions and unique local-job and
 device keys serialize competing claims. Any journal/acknowledgement failure stops
 the live wrapper. A lost acknowledgement remains pending or uncertain. Opening the
-journal never reconstructs an upload plan or grants permission to send. Recovery
-lists unresolved records and reports the recorded state; it sends nothing.
+journal never reconstructs an upload plan or grants permission to send. Local
+inspection sends nothing. Explicit recovery can query printer state read-only.
 
-The initial journal milestone intentionally had **no claim-release API** (superseded
-by verified completion in the coordinator below). Even an acknowledged
-upload remains blocked because physical completion is not established. A rejected
-or interrupted job also remains blocked until a future read-only reconciliation
-implementation and explicit resolution policy exist. Never delete a record to
-"retry." Use one stable canonical device identity and one persistent journal path
-for every submission. Different databases/hosts, app uninstall/storage deletion,
-or direct use of the lower-level UploadPlan bypass this protection. This is not
-an exactly-once guarantee from the printer. The eventual adapter must consume each
-returned message once and must not retry writes after an ambiguous failure.
+The first journal implementation never released a claim. The coordinator now
+releases it only upon verified completion, as detailed below. An acknowledged
+upload alone is insufficient. Never delete records to retry uncertain jobs.
+In the Pilot, `prepareNewAttempt` requires a `notSubmitted` attempt with no
+job row, the verified original JPEG and a fresh match on device and firmware.
+It creates a new draft and UUID. The old permit stays spent and printing
+requires another confirmation.
 
-Instances are synchronous and serial-use; the future UI/transport owner must
-serialize calls. Cross-process claims are guarded by SQLite. Build 13 chooses one
-extension-owned, protected live store. The main app cannot submit, so no App Group
-is used. A future main-app job owner would require a shared store and coordinated
-migration, not a second database. Build 12's simulation journal remains separate.
+Serialize calls to each instance. SQLite protects competing claims in the
+same store. Select Probe Share owns its protected live store because the
+containing app cannot submit. The Pilot main app has an independent store.
+Neither can see the other's unresolved jobs. If adding a second live writer
+to the same product, coordinate access and migration first. Keep simulations
+in a separate store.
 
 Validation: nine child-process abrupt exits (`_exit`, without cleanup) cover
 claim, pending requests, acknowledgements and upload completion. Reopening blocks
@@ -135,12 +125,12 @@ the app. RX logs omit raw preflight frames containing identity information.
 
 The main app adds **Run read-only preflight** for HPISPSLE/lifestyle. The first
 successful diagnostic discovers the device ID; subsequent runs in the same app
-process compare it. This in-memory pin is not durable job identity. A future job
+process compare it. This in-memory pin is not durable job identity. A live job
 must supply its saved expectedDeviceID and perform fresh checks; a diagnostic
 success is not a print authorization. Firmware must also match accessory metadata.
 At Build 7 the upload/journal code was unlinked from both app targets. Build 12
-links it only to the memory simulation described below. Real submission remains
-disabled in the Share extension.
+linked it only to the memory simulation described below. Build 14 added
+separately authorized Share submission.
 
 Local tests cover JSON/TLV success, every response split and length encoding,
 partial/zero/failed writes, premature input, deadlines, cancellation at every
@@ -179,8 +169,8 @@ busy printer. No job-list or counter queries were reached on this run.
 Build 9 preserves the same eligibility rules and request sequence, but includes
 all six non-identifying status values in readiness and battery refusal messages.
 A regression test checks the reported fields and terminal refusal. No attempt is
-made to clear flags, modify state or weaken the guard. Physical iOS full-preflight
-success remains unverified pending a complete run.
+made to clear flags, modify state or weaken the guard. The first successful
+physical preflight is recorded under Build 10.
 
 ### Physical Build 9 result: clock-validity flag
 
@@ -197,12 +187,11 @@ evidence of paper trouble, print activity or a Bluetooth failure. It also does n
 establish that the printer would reject a print with this flag set: that has not
 been tested. List-jobs and metrics were not reached (RX 337, TX 62 bytes).
 The same time-invalid flag was previously observed in desktop read-only probes;
-see INVESTIGATION.md and VALIDATION.md. SETTINGS_RESEARCH.md records that the
-inspected Android setup path sends a clock-setting request, but this iOS probe
-has not done so. No automatic clock setting or readiness-rule relaxation was made.
-The next useful read-only improvement is to separate diagnostic collection from
-submission eligibility, allowing queue/counter reads to finish while reporting
-this flag as a readiness blocker. That is proposed, not implemented here.
+see [investigation](../../INVESTIGATION.md) and [validation](../../VALIDATION.md).
+[Settings research](../../SETTINGS_RESEARCH.md) records that Android setup
+sends a clock-setting request. Build 9 did not. Continuing diagnostic reads
+despite a clock blocker was a proposal. Build 10 kept the guard and added
+explicit clock synchronization.
 
 ### Build 10 explicit clock synchronization
 
@@ -222,14 +211,11 @@ measure clock drift, exact accuracy or retention across power loss.
 
 Offline tests pin the exact seconds/negative-timezone bytes, validate the before
 and after flags, reject uncleared/other flags and malformed/rejected responses,
-and stop after interruptions at each stage. Signed build passed. Physical flag
-clearance and the subsequent preflight remain pending the user's report.
+and stop after interruptions at each stage. Signed build passed.
 
-Desktop audit: macOS/Linux/Windows use the same Python JobEngine. It reads
-system_flags and requires zero in idle(); it does not ignore time_invalid. No
-clock write currently occurs in the portable job engine. A normal setup sync is
-recommended after this explicit physical test, separate from read-only probes;
-it has not been added to desktop adapters in this change.
+The Build 10 audit found that the desktop job engine required zero flags and
+made no automatic clock write. See the [portable engine](../../PORTABLE_JOB_ENGINE.md)
+for its current behavior.
 
 ### Physical Build 10 success: clock sync and complete iOS preflight
 
@@ -258,11 +244,9 @@ run (no pre-sync counter baseline was taken). Timestamp resolution is one second
 the log is not a precise latency benchmark. Raw frames were omitted, so this is
 application-validated summary evidence, not a new raw-frame fixture.
 
-No print was sent. A discovered identity is not yet bound to a durable job; this
-was the first successful preflight in that app process. Clock accuracy/drift,
-power-cycle retention, actual iOS uploads/printing, and Share-extension transport
-lifecycle remain unverified. No further device action was performed while
-recording the user's result.
+This first successful preflight in that app process neither bound a durable
+job nor printed. It provided no evidence about clock accuracy, power-cycle
+retention, actual iOS uploads or Share-extension lifetime.
 
 
 ## Complete offline submission coordinator
@@ -278,7 +262,7 @@ prepared image; the coordinator receives its JPEG through this validator.
 `SubmissionCoordinator` is a serial, event-driven state machine: call `write`,
 `receive`, `tick`, `cancel` or `disconnected` with monotonic time. It has no native
 transport dependency or automatic retry. `write` invokes a supplied byte-writer;
-partial/zero writes stay within one exchange. `terminal` tells the future owner
+partial/zero writes stay within one exchange. `terminal` tells the owner
 when to close both native streams. No raw upload-plan restoration exists.
 
 The normal path:
@@ -323,9 +307,9 @@ that blob or constructs an upload plan. Use one stable journal path and canonica
 protocol device ID. Another host/database, deleting app data, or bypassing this core
 still defeats local duplicate prevention. This is not a printer-side exactly-once
 contract. Build 12 adds confirmation UI for simulation; Build 13 adds a protected
-extension-owned store, binding review and native read-only transport. Physical
-preflight/lifecycle verification and a separately authorized real-print milestone
-remain. Build 11's physical connection evidence remains separate.
+extension-owned store, binding review and native read-only transport. See
+[Build 13 validation](../accessory-tests/README.md) for the physical preflight
+and the limits of the lifecycle tests.
 
 ### Offline verification
 
@@ -404,8 +388,8 @@ that exact binding and rechecks it before claiming. Existing unbound simulation
 tests continue to use their own journal and never access the live extension store.
 
 See [adapter/binding documentation and offline tests](../accessory-tests/README.md).
-The native facade exposes only preflight and read-only recovery. Real printing
-remains disabled. The user subsequently verified full physical Share preflight:
+The Build 13 native facade exposed only preflight and read-only recovery.
+The user subsequently verified full physical Share preflight:
 both streams opened, all checks passed, TX=86/RX=469, with page/calibration counters
 13/2. The user also confirmed saving and integrity-verifying a bound draft on the
 phone. See the evidence table in the adapter documentation. Physical fault/lifecycle
@@ -422,6 +406,4 @@ The native print initializer is separate from read-only preflight/recovery.
 Reopening or an interrupted outcome cannot reconstruct a permit. Only a clean
 no-claim terminal outcome can make the unsubmitted draft discardable; the same
 job ID remains spent. A possibly accepted mutation remains blocking. See
-[authorization tests and first physical attempt](../authorization-tests/README.md).
-This prepares the software for user-initiated printing; physical iOS printing is
-not established by simulated completion or the signed app's installation.
+[authorization tests and saved-printer verification](../authorization-tests/README.md).

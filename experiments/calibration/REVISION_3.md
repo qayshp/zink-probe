@@ -3,7 +3,7 @@
 Prepared offline on 2026-10-22. **Update, 2026-10-24: CAL-03 printed successfully
 at quality 100 / 4:4:4, with B / TWO first.** See [the print record](CAL03_PRINT.md)
 and use its exact JPEG/reference baselines for measurements. The original
-quality-90 preparation results below are preserved. The operator
+quality-90 preparation results remain in the [image package](package-v3/README.md). The operator
 requested preparation of a second chart after observing directional contrast
 loss in CAL-02. This package does not add a printer command or change the spent
 CAL-02 attempt record. The later physical test used a separate bounded sender.

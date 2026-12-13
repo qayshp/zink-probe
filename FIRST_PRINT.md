@@ -18,6 +18,10 @@ printer identity before live activation. On iPhone, you currently need a Mac
 with Xcode and a development-signed build. There is no App Store install for
 this project. See [Apple's device setup guide](https://developer.apple.com/documentation/xcode/running-your-app-on-simulated-or-physical-devices).
 
+Already installed an early Windows build? Check the
+[existing task and mode](WINDOWS_PRINT_QUEUE.md#upgrade-existing-console-window-queues)
+before following new capture setup instructions.
+
 The desktop development build adds a [single Windows tray icon](WINDOWS_PRINT_QUEUE.md#using-the-tray-icon)
 and [optional on-demand capture queues for macOS and Linux](POSIX_PRINT_QUEUE.md#run-a-capture-queue-on-demand).
 Use a current Native IPP queue build for those features. RC1 predates them.
@@ -36,24 +40,11 @@ before installing. See [Downloads and setup checks](DOWNLOADS.md).
 
 Start with the [published `v0.1.0rc1` release](https://github.com/qayshp/zink-probe/releases/tag/v0.1.0rc1)
 or a newer version from [GitHub Releases](https://github.com/qayshp/zink-probe/releases).
-Download its portable wheel and the matching setup bundle if you want a
-Print-dialog queue. For an
-unreleased development build, open a successful run of the
-[Portable core workflow](https://github.com/qayshp/zink-probe/actions/workflows/ci.yml),
-download the wheel artifact for your platform, and extract the outer ZIP.
-GitHub requires sign-in for Actions downloads; these artifacts expire after 14
-days. [GitHub's artifact download instructions](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/download-workflow-artifacts)
-If a development build has expired, use the
-[source installation](UNIFIED_CLI.md#install).
-
-| Platform | Wheel artifact |
-| --- | --- |
-| macOS | `zink-probe-wheel-macos-latest` |
-| Linux | `zink-probe-wheel-ubuntu-latest` |
-| Windows | `zink-probe-wheel-windows-latest` |
-
-The wheel is portable Python code. A native IPP bridge download is a separate
-file for the queue route. It is only required for setting up a queue.
+For a command-line install download the portable wheel. The Windows queue
+setup ZIP includes its own wheel. For macOS/Linux queues get the matching
+bridge, setup bundle and wheel. The [download guide](DOWNLOADS.md#choose-your-files)
+lists the files, including temporary development artifacts. If a build has
+expired, follow the [source installation](UNIFIED_CLI.md#install).
 
 In a terminal in the folder containing the downloaded wheel, use the file's
 actual name if the version differs from the examples.
@@ -104,12 +95,19 @@ Select the candidate channel to receive prereleases. [Update instructions](UNIFI
 
 ## Try the desktop workflow without paper
 
-Use a photo you can safely keep on this computer. Replace `my-photo.jpg` with
-its path. Use a new output name on subsequent runs.
+Work in a private folder outside source control. Plans, previews, profiles
+and traces can contain your photo and printer identity. Replace `my-photo.jpg`
+with a photo you can safely keep there. Use a new output name on subsequent runs.
 
 ```sh
 zink prepare "my-photo.jpg" preview --mode preserve-edges
 zink plan preview simulated-job --simulated
+zink show simulated-job
+```
+
+Stop on any error. Check for `"simulated": true` before running
+
+```sh
 zink submit simulated-job --journal simulated.sqlite
 ```
 
@@ -147,10 +145,12 @@ power. For a renamed Select missing from the list, enter the Classic address
 from your operating system's Bluetooth tools. See the
 [enrollment reference](UNIFIED_CLI.md#enroll-a-select-on-windows-or-linux).
 
-**macOS.** With the macOS extra installed, run `zink-probe probe`.
-It reads identity over BLE and then checks RFCOMM. Use `rfcomm.identity.bluetooth_mac` and
-`rfcomm.identity.device_id` from a successful result for the exact printer you're
-setting up. If more than one Select is nearby, use `zink-probe discover` and
+**macOS.** Pair for Classic Bluetooth first. With the macOS extra installed,
+run [the diagnostic command](https://github.com/qayshp/zink-probe/blob/main/MACOS_PROBE.md) `zink-probe probe`.
+Compare `ble.identity` and `rfcomm.identity` in the result. Both must show the
+**same** `bluetooth_mac` and 32-hex-digit `device_id` for your Select before you
+use them. Stop if either is missing or differs, even if the command succeeded.
+If more than one Select is nearby, use `zink-probe discover` and
 `zink-probe probe --ble-id UUID` to select the intended advertisement. The UUID
 is only used for that selection. If asked, grant Bluetooth access to the
 terminal or Python in **System Settings → Privacy & Security → Bluetooth**.
@@ -162,8 +162,9 @@ and close another app's active printer session before retrying the read.
 The same CLI also works on Windows as an alternative to File → Print.
 
 The following commands work on Windows and Linux with the enrollment profile.
-For macOS, use `--address PRINTER_MAC --device-id DEVICE_ID` for `status`
-and `--device-id DEVICE_ID` for `plan` in place of `--profile`.
+For macOS, replace the entire `--profile select-printer.json` argument with
+`--address PRINTER_MAC --device-id DEVICE_ID` for `status` and `--device-id DEVICE_ID`
+for `plan`.
 
 ```sh
 zink status --profile select-printer.json
@@ -176,7 +177,7 @@ no system flags, and at least 30% battery. Submission checks readiness again
 before it starts the job.
 Planning creates a **new, real job** from the prepared photo. The next command
 sends one print to the printer. On macOS, use `--address PRINTER_MAC` in place
-of `--profile` for both `submit` and `reconcile`.
+of `--profile select-printer.json` for both `submit` and `reconcile`.
 
 ```sh
 zink submit photo-job --profile select-printer.json --journal select-jobs.sqlite

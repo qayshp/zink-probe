@@ -6,7 +6,11 @@ appear on the [Releases page](https://github.com/qayshp/zink-probe/releases).
 The first published candidate is [v0.1.0rc1](https://github.com/qayshp/zink-probe/releases/tag/v0.1.0rc1).
 Its [clean-install validation](DESKTOP_RELEASE_VALIDATION.md) records what was
 exercised on macOS, Surface and ColorBerry. GitHub Actions also carries temporary
-development builds.
+development builds. The desktop setup ZIP includes only selected guides
+and helpers. For references to source, examples or reports outside that ZIP,
+open the [RC1 source tree](https://github.com/qayshp/zink-probe/tree/v0.1.0rc1)
+or the matching manifest commit. A packaged guide can predate the results of
+testing that package. Check [source and release differences](https://github.com/qayshp/zink-probe/blob/main/STATUS.md).
 
 ## Choose your files
 
@@ -21,6 +25,17 @@ and [Native IPP queue](https://github.com/qayshp/zink-probe/actions/workflows/na
 runs from the same commit. Downloading Actions artifacts requires a GitHub
 login and individual build artifacts expire after 14 days. Use the source
 checkout for setup scripts if there is no staged setup archive.
+
+| Target | Portable core artifact | Native IPP queue artifact |
+| --- | --- | --- |
+| macOS | `zink-probe-wheel-macos-latest` | `zink-ipp-macos-arm64`, `zink-ipp-macos-x64` |
+| Linux | `zink-probe-wheel-ubuntu-latest` | `zink-ipp-linux-x64`, `zink-ipp-linux-arm64`, `zink-ipp-debian12-arm64` |
+| Windows | `zink-probe-wheel-windows-latest` | `zink-windows-setup-x64` bundle, `zink-ipp-windows-x64` runtime |
+
+Extract the outer ZIP. On macOS and Linux extract the inner tar archive
+to retain executable permissions. The [iOS build](https://github.com/qayshp/zink-probe/actions/workflows/ios-probe.yml)
+is separate. Its simulator downloads and unsigned device builds are development
+artifacts. A physical phone requires local signing.
 
 For the Windows tray and windowless bridge, choose a Windows setup bundle
 that contains `Install-SelectTray.ps1` and `Update-SelectBridgeWindow.ps1`.

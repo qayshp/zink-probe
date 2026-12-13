@@ -45,11 +45,20 @@ synthetic orientation/alpha/color fixtures and compares optional private saved
 Android render fixtures. CI runs the synthetic checks on macOS and compiles the
 complete iPhone application; it does not validate the physical iPhone UI.
 
+Run from the repository root on macOS with Xcode's Swift compiler and a
+Python environment containing Pillow (the example uses `.venv`).
+
 ```sh
+mkdir -p build
 swiftc ios/SelectAccessoryProbe/PhotoPreparation.swift ios/photo-tests/main.swift -o build/ios-photo-tests
-.venv/bin/python ios/photo-tests/check.py build/ios-photo-tests logs/ios-photo-preparation \
-  --android logs/android-runtime/full-default/files/results-full-default
+.venv/bin/python ios/photo-tests/check.py build/ios-photo-tests build/photo-fixtures
 ```
+
+For the optional Android comparison only, append
+`--android logs/android-runtime/full-default/files/results-full-default`
+to the final command. Use an authorized local copy of the
+[render experiment outputs](../experiments/android-render/README.md).
+The synthetic checks need no private files or Android SDK.
 
 All eight EXIF orientations passed corner-color checks. The rotation tests
 also check decoded JPEG pixels after clockwise, counterclockwise and 180° turns,
@@ -77,9 +86,10 @@ These results do not establish universal visual equivalence, byte-identical JPEG
 or physical-print quality. The Android results are previously captured outputs,
 not a new Android run. The Apple comparison runs on macOS, not an iPhone runtime.
 
-The signed iPhone application build and installation are checked separately.
-Selecting a real photo, switching layouts and exporting on the phone still need
-user confirmation. No paper is consumed by this milestone.
+The [six physical iPhone exports](photo-tests/evidence/iphone-calibration/README.md)
+from Build 5 (2026-10-26, evidence commit `66d9eda`) confirmed 4:2:0 at 90/95
+and 4:4:4 at 100 for CAL-02 and CAL-03. That evidence predates manual rotation.
+Inspect the sampling of the actual output when comparing another device or OS.
 
 ## Connection guidance
 
@@ -87,4 +97,5 @@ The existing diagnostic screen includes instructions distinguishing pairing from
 connection, an awake nearby printer, iPhone Settings and possible other-host
 connections. Power cycling/toggling Bluetooth is described only as an observed
 workaround, not a guaranteed fix. Photo preparation requires no printer connection.
-A Share extension and actual iOS job submission remain separate future milestones.
+The [Share and BLE Pilot paths](README.md) add separate confirmation steps
+after preparation. The offline editor alone never submits a job.

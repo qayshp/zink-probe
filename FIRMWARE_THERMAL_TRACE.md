@@ -14,8 +14,9 @@ pixels/color phases. The requested amount can then be distributed differently
 over time by its MDX index and by the cyan phase's available time budget.
 
 This investigation was entirely offline. No printer connection, print, setting
-change, factory mode, or firmware update occurred. CAL-03 is unchanged and
-unprinted. Only analysis code, small numerical summaries, and documentation are
+change, factory mode, or firmware update occurred. The
+[CAL-03 print](experiments/calibration/CAL03_PRINT.md) came later.
+Only analysis code, small numerical summaries, and documentation are
 published; firmware, complete extracted tables, and raw device records remain
 in ignored local storage.
 
@@ -396,7 +397,6 @@ Remaining research includes exact FA firmware, actual media calibration,
 multiscale-state initialization and recurrence, complete phase-planner behavior,
 hardware-script semantics, voltage/current, and timing under real operation.
 
-For a usable Mac/Linux/Windows driver, the higher-return engineering step remains
-the [portable job engine and simulated-printer tests](DRIVER_ROADMAP.md).
-This firmware work is useful explanatory and diagnostic evidence, rather than
-a prerequisite to reimplementing the printer's internal thermal controller.
+The subsequent [portable job engine and simulated-printer tests](PORTABLE_JOB_ENGINE.md)
+use JPEG input. The printer retains responsibility for thermal control, so
+further work on this model is independent of desktop support.

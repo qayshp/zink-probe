@@ -16,7 +16,8 @@ triplet that isolates one physical dye layer, a complete RGB-to-heat model, or a
 safe, supported command for a built-in single-dye test page on the tested Select.
 
 No printer connection, setting change, firmware update, diagnostic invocation,
-new chart render or print was performed. CAL-03 remains prepared and unprinted.
+new chart render or print was performed. The [CAL-03 print](experiments/calibration/CAL03_PRINT.md)
+came later.
 Firmware and extracted vendor code remain in ignored local `logs/`; the repository
 contains an independent inspector, hashes, numeric summaries and research notes.
 
@@ -241,12 +242,12 @@ pipeline before thermal control.
 
 The [subsequent trace](FIRMWARE_LUT_TRACE.md) completes the initial LUT arithmetic
 and fourth-byte investigation, narrows MCal bypasses, and rejects the QA-menu
-entries as evidence of a generator. An exact Select FA image and the remaining
-tone/thermal stages are still needed for a complete model; no channel-isolating
-stimulus or safe factory page has been established.
+entries as evidence of a generator. A [further trace](FIRMWARE_THERMAL_TRACE.md)
+explains several tone and thermal stages in FS. The exact Select FA image,
+a channel-isolating stimulus and a safe factory page remain unresolved.
 
 For the ordinary Mac/Linux/Windows driver, continue sending the known JPEG input
 and let firmware perform its own color and thermal processing. Reapplying its
 internal LUTs on the host could double-correct the image. This research does not
-block the [portable job-engine milestone](DRIVER_ROADMAP.md), and does not justify
+block the [portable job engine](PORTABLE_JOB_ENGINE.md), and does not justify
 changing the standard input dimensions or adding a fixed thermal correction.
