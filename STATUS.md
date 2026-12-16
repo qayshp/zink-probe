@@ -50,15 +50,19 @@ after `2b67c33` passed temporary task registration and removal on Surface,
 including short-name ownership and refusal of changed arguments. Both printer
 queues and prior startup tasks were preserved. RC1 still contains the older helper.
 Scheduled execution, printer connections and phone state were outside this check.
-On 2026-12-15 the working tree added a Windows tray version line,
-automatic-update status lines and a **Check for updates...** action. The tray
-calls the lightweight `zink_probe.update_check` helper in the wheel instead of
-the full CLI. The same change adds `channel` and `installed_version` to
+On 2026-12-16, commits `a00c164` through `fea9149` add a Windows tray version
+line, automatic-update status lines, a **Check for updates...** action and a
+**Zink Probe** Start Menu shortcut. The tray calls the lightweight
+`zink_probe.update_check` helper in the wheel instead of the full CLI. The same
+change adds `channel` and `installed_version` to
 `schedule_queue_updates.py status` on Windows, macOS and Linux. Offline Python
-tests cover the helper and scheduler fields. The Windows queue setup test now
-runs the helper from the installed queue worker with offline release metadata;
-that test still needs a Windows CI run. The C# tray change also needs a
-Windows build, UI lifecycle run and an interactive update-check click.
+tests cover the helper and scheduler fields. The [Windows job of native run
+49723208029](https://github.com/qayshp/zink-probe/actions/runs/49723208029/job/153171472814)
+passed the tray compile and UI lifecycle checks and the disposable setup test.
+That test ran the helper from the installed queue worker with offline release
+metadata and checked the Start Menu shortcut. It did not click the menu or
+contact GitHub; an interactive click remains unverified. The same run's Debian
+12 ARM64 job failed; its cause was not investigated.
 
 ## Reproducible evidence without paper
 

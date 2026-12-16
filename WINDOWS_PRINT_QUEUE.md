@@ -185,7 +185,8 @@ uses the proven IPP queues. [Microsoft virtual printer design guide](https://lea
 
 Use a development **zink-windows-setup-x64** bundle that includes
 `Update-SelectBridgeWindow.ps1`. Open PowerShell under the Windows account
-that installed the queues. Add the shared icon, then inspect the bridge tasks.
+that installed the queues. Add the shared tray and Start Menu shortcut, then
+inspect the bridge tasks.
 
 ```powershell
 .\Install-SelectTray.ps1
