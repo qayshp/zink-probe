@@ -476,7 +476,7 @@ internal sealed class SelectTray : ApplicationContext
                     try { process.Kill(); } catch (Exception) {}
                     return UpdateCheckResult.Failure("The update check timed out.");
                 }
-                string result = InterpretUpdateCheck(output.Result, version, channel);
+                UpdateCheckResult result = InterpretUpdateCheck(output.Result, version, channel);
                 if (result.Status == "error" && process.ExitCode != 0 && !String.IsNullOrEmpty(errors.Result))
                     return UpdateCheckResult.Failure("The update check failed: " + errors.Result.Trim());
                 return result;
