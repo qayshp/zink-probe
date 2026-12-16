@@ -136,6 +136,24 @@ or inspecting a queue submits no job. The menu lists the layouts and modes you a
 installed, so its entries may differ. Click a queue's **Open print queue** to
 see jobs in Windows, or **Printers & scanners** for settings.
 
+The menu also shows the installed Zink Probe **version** as a disabled line
+(for example `Version 0.1.0rc1`). The setup bundle sets this value when it
+builds `zink-tray.exe`. After you install a newer setup bundle, the line shows
+the new version. A second disabled line shows whether automatic queue updates
+are on and the saved channel. When a scheduled check has run, another line
+shows its result, such as `Update 0.2.0rc1 ready to install` or
+`Last automatic check: up to date`.
+
+**Check for updates...** calls the lightweight `zink_probe.update_check`
+helper in one installed queue's Python environment. It runs the same verified
+GitHub release check for the Windows setup bundle and does not submit a print
+job. The check uses the channel saved for automatic updates. Without a saved schedule, a prerelease build checks the candidate
+channel and a stable build checks the stable channel. A message shows the
+installed version and whether a newer release is available. The check does
+not download or install anything. To stage an update automatically, enable
+the schedule below; to apply a staged setup, use that section during an idle
+window.
+
 **Quit tray icon** closes the menu app. Queues continue accepting jobs. The
 icon starts again at your next sign-in. To bring it back sooner, run
 `Install-SelectTray.ps1` again from the new setup bundle under the same account.
@@ -361,7 +379,8 @@ privileges, while that user has an interactive Windows session. The candidate
 channel includes prereleases. [Microsoft Task Scheduler logon types](https://learn.microsoft.com/en-us/windows/win32/taskschd/principal-logontype)
 
 With RC1, use a manual update check if you want to avoid registering a
-schedule. Surface reproduced a task removal issue described below.
+schedule. The tray version line and **Check for updates...** action need a
+post-RC1 setup bundle. Surface reproduced a task removal issue described below.
 
 ```powershell
 .\.venv\Scripts\python.exe .\schedule_queue_updates.py enable --channel candidate
@@ -372,9 +391,12 @@ schedule. Surface reproduced a task removal issue described below.
 Pass `--installed-version` if you know the currently installed setup version.
 The helper verifies and saves the complete Windows setup archive in the
 reported data directory’s `staged/<version>` folder. `status` displays the
-last result, and `run` checks immediately. Apply staged setup through the
-normal installer during an idle maintenance window. When its ownership check
-passes, `disable` removes the update-only task and keeps the staged archives.
+saved `channel` and `installed_version` and the last result, and `run` checks
+immediately. The tray menu reads the same saved schedule and last result. Its
+**Check for updates...** action uses the installed tray version and saved
+channel. Apply staged setup through the normal installer during an idle
+maintenance window. When its ownership check passes, `disable` removes the
+update-only task and keeps the staged archives.
 
 **RC1 results on Surface.** A direct queue update check downloaded the
 published Windows setup ZIP, and a repeat verified the staged copy and

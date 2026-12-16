@@ -204,7 +204,12 @@ manual installation while idle. Both use the same release channels.
 | Linux | `systemd` user timer | Matching Linux native bridge archive, including the Debian 12 ARM64 build |
 
 See [RC1 clean-install validation](DESKTOP_RELEASE_VALIDATION.md) for the
-tested hosts and the remaining Windows scheduler checks.
+tested hosts and the remaining Windows scheduler checks. On Windows, the tray
+menu shows the installed version and automatic-update state. Its **Check for
+updates...** action runs the lightweight `python -I -m zink_probe.update_check`
+helper from an installed queue worker. The wheel includes this helper, which
+reports the Windows setup release check without loading the full CLI.
+[Windows tray menu](WINDOWS_PRINT_QUEUE.md#using-the-tray-icon)
 
 ```sh
 zink update check
@@ -252,6 +257,8 @@ Use `python native/schedule_queue_updates.py enable --channel candidate`
 from a standalone, installed CLI environment to stage a matching native queue
 package. This downloads it to a separate directory for later maintenance.
 Apply a native update during an idle window using the appropriate queue guide.
+`python native/schedule_queue_updates.py status` also shows the saved
+`channel` and `installed_version` when a schedule is enabled.
 
 To download the native IPP bridge for the current macOS, Linux, or Windows host,
 use `zink update download . --target queue`. On Windows, the complete setup

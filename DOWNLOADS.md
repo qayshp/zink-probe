@@ -82,8 +82,9 @@ setup includes dependency DLLs and needs the Microsoft IPP Class Driver.
 Use the [desktop update guide](UNIFIED_CLI.md#desktop-updates) to opt in to daily
 checks. The CLI can install updates within a standalone environment. Queue
 updates stage the matching native archive or Windows setup ZIP for manual
-installation while idle. A candidate such as `v0.1.0rc1` requires the candidate
-channel. The [iPhone update procedure](ios/README.md#update-the-iphone-app) uses
+installation while idle. On Windows, the tray menu shows the installed version,
+automatic-update state and a **Check for updates...** action. A candidate such
+as `v0.1.0rc1` requires the candidate channel. The [iPhone update procedure](ios/README.md#update-the-iphone-app) uses
 Xcode. For Android, see the [official-app workflow and project scope](ANDROID_SHARING.md).
 
 ## Stage a version as a maintainer

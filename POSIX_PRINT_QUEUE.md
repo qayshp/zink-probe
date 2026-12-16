@@ -95,9 +95,12 @@ The schedule checks daily. The optional `run` checks once immediately.
 
 The script verifies the published digest and saves the compressed archive
 under `staged/<version>` in the reported data directory. The `status` output
-shows the last queue check and any staged download. Extract and apply the new
-runtime separately when the queue is idle. Use `disable` to remove the
-schedule and keep the staged archives.
+shows the saved `channel` and `installed_version`, the last queue check and
+any staged download. For a one-off manual check without staging, use
+`zink update check --target queue --channel candidate --installed-version X.Y.Z`
+from the installed environment. Extract and apply the new runtime separately
+when the queue is idle. Use `disable` to remove the schedule and keep the
+staged archives.
 
 To install standalone CLI updates automatically, follow the
 [CLI update instructions](UNIFIED_CLI.md#automatic-updates-for-a-standalone-cli)

@@ -257,6 +257,32 @@ def test_stages_the_exact_verified_windows_setup_asset(tmp_path, monkeypatch):
     assert calls == [updates._CANDIDATES, asset_url] * 2 + [updates._CANDIDATES]
 
 
+def test_status_reports_saved_configuration_and_last_check(monkeypatch, tmp_path, capsys):
+    monkeypatch.setattr(scheduler.sys, "platform", "linux")
+    monkeypatch.setattr(scheduler.sys, "base_prefix", "different from test prefix")
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    monkeypatch.setattr(scheduler, "configure_task", lambda *args, **kwargs: None)
+    root = scheduler.data_root("queue")
+    monkeypatch.setattr(scheduler.sys, "argv", ["schedule_queue_updates.py", "status"])
+    scheduler.main()
+    result = json.loads(capsys.readouterr().out)
+    assert result["enabled"] is False and "channel" not in result
+    scheduler.enable(root, "queue", "candidate", "0.1.0rc1")
+    scheduler.main()
+    result = json.loads(capsys.readouterr().out)
+    assert result["enabled"] is True
+    assert result["channel"] == "candidate"
+    assert result["installed_version"] == "0.1.0rc1"
+    assert "last_queue_check" not in result
+    (root / "latest.json").write_text(
+        json.dumps({"status": "up_to_date", "installed_version": "0.1.0rc1"}),
+        encoding="utf-8",
+    )
+    scheduler.main()
+    result = json.loads(capsys.readouterr().out)
+    assert result["last_queue_check"]["status"] == "up_to_date"
+
+
 def test_reserve_worker_supports_existing_wheel_without_updater(tmp_path, monkeypatch):
     monkeypatch.delattr(update_cli, "reserve_queue_environment", raising=False)
     monkeypatch.setattr(scheduler.sys, "prefix", str(tmp_path))

@@ -7,7 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from zink_probe import queue_environment, unified_cli, update_cli
+from zink_probe import queue_environment, unified_cli, update_check, update_cli
 from zink_probe.update_lock import environment_lock
 
 
@@ -47,6 +47,70 @@ def test_check_and_queue_download_are_independent_of_printing(
         == 0
     )
     assert json.loads(capsys.readouterr().out)["status"] == "downloaded"
+
+
+def test_lightweight_update_check_reports_checked_release(monkeypatch, capsys):
+    calls = []
+
+    def check(target, *, installed, channel):
+        calls.append((target, installed, channel))
+        return {
+            "status": "available",
+            "target": target,
+            "installed_version": installed,
+            "latest_version": "0.2.0rc1",
+        }
+
+    monkeypatch.setattr(update_check.updates, "check", check)
+    assert (
+        update_check.main(
+            [
+                "--target",
+                "windows-setup",
+                "--installed-version",
+                "0.1.0rc1",
+                "--channel",
+                "candidate",
+            ]
+        )
+        == 0
+    )
+    result = json.loads(capsys.readouterr().out)
+    assert calls == [("windows-setup", "0.1.0rc1", "candidate")]
+    assert result == {
+        "command": "update",
+        "operation": "check",
+        "printer_access": False,
+        "target": "windows-setup",
+        "installed_version": "0.1.0rc1",
+        "status": "available",
+        "latest_version": "0.2.0rc1",
+        "ok": True,
+    }
+
+
+def test_lightweight_update_check_reports_errors_as_json(monkeypatch, capsys):
+    def check(*args, **kwargs):
+        raise update_check.updates.UpdateError("Offline")
+
+    monkeypatch.setattr(update_check.updates, "check", check)
+    assert (
+        update_check.main(
+            [
+                "--target",
+                "windows-setup",
+                "--installed-version",
+                "0.1.0rc1",
+                "--channel",
+                "candidate",
+            ]
+        )
+        == 1
+    )
+    result = json.loads(capsys.readouterr().out)
+    assert result["status"] == "error"
+    assert result["error"] == "UpdateError: Offline"
+    assert result["ok"] is False
 
 
 def test_install_rejects_system_python_before_contacting_github(monkeypatch, capsys):

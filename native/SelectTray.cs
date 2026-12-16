@@ -1,14 +1,18 @@
 // Built with the Windows .NET Framework C# compiler as a windowed application.
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Printing;
 using System.IO;
+using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Security.Principal;
+using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 
 internal sealed class SelectQueue
@@ -108,6 +112,46 @@ internal sealed class SelectQueue
         }
         return null;
     }
+
+    internal string FindWorker(dynamic folder)
+    {
+        dynamic task = FindTask(folder);
+        if (task == null) return null;
+        var action = task.Definition.Actions[1];
+        const string pathArgument = "\"([^\"]+)\" ";
+        Match args = Regex.Match((string)action.Arguments ?? "", "^(?:" + pathArgument + "){5}([0-9]{1,5})$");
+        return args.Success ? args.Groups[1].Captures[0].Value : null;
+    }
+}
+
+internal sealed class UpdateCheckResult
+{
+    internal readonly string Status;
+    internal readonly string Summary;
+    internal readonly string Message;
+
+    internal UpdateCheckResult(string status, string summary, string message)
+    {
+        Status = status;
+        Summary = summary;
+        Message = message;
+    }
+
+    internal static UpdateCheckResult Failure(string message)
+    {
+        return new UpdateCheckResult("error", "Update check failed", message);
+    }
+}
+
+internal static class SelectTrayVersion
+{
+    internal static string Current()
+    {
+        var attribute = (AssemblyInformationalVersionAttribute)Attribute.GetCustomAttribute(
+            typeof(SelectTrayVersion).Assembly, typeof(AssemblyInformationalVersionAttribute));
+        string value = attribute == null ? null : attribute.InformationalVersion;
+        return String.IsNullOrWhiteSpace(value) ? "development build" : value.Trim();
+    }
 }
 
 internal sealed class SelectTray : ApplicationContext
@@ -115,6 +159,9 @@ internal sealed class SelectTray : ApplicationContext
     private readonly ContextMenuStrip menu = new ContextMenuStrip();
     private readonly NotifyIcon tray;
     private readonly Icon icon;
+    private bool checking;
+    private bool disposed;
+    private string lastCheckSummary;
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     private struct StockIconInfo
@@ -164,6 +211,158 @@ internal sealed class SelectTray : ApplicationContext
         tray.Visible = true;
     }
 
+    internal static string Version
+    {
+        get { return SelectTrayVersion.Current(); }
+    }
+
+    internal static string VersionLabel
+    {
+        get { return "Version " + Version; }
+    }
+
+    internal static bool IsReleaseVersion(string value)
+    {
+        return Regex.IsMatch(value ?? "", @"^(?:0|[1-9][0-9]{0,8})\.(?:0|[1-9][0-9]{0,8})\.(?:0|[1-9][0-9]{0,8})(?:rc[1-9][0-9]{0,8})?$");
+    }
+
+    internal static string UpdateCommandArguments(string version, string channel)
+    {
+        if (!IsReleaseVersion(version))
+            throw new ArgumentException("The installed version is not a release version.");
+        if (channel != "stable" && channel != "candidate")
+            throw new ArgumentException("The update channel must be stable or candidate.");
+        return "-I -m zink_probe.update_check --target windows-setup --installed-version " +
+            version + " --channel " + channel;
+    }
+
+    internal static string UpdateChannel(string version, string scheduleJson)
+    {
+        string saved = JsonString(scheduleJson, "channel");
+        if (saved == "stable" || saved == "candidate") return saved;
+        return !String.IsNullOrEmpty(version) && version.IndexOf("rc", StringComparison.Ordinal) >= 0
+            ? "candidate" : "stable";
+    }
+
+    internal static string[] UpdateStatusLabels(string scheduleJson, string latestJson)
+    {
+        var labels = new List<string>();
+        string channel = JsonString(scheduleJson, "channel");
+        if (channel == "stable" || channel == "candidate")
+            labels.Add("Automatic updates: on (" + channel + ")");
+        else if (!String.IsNullOrEmpty(scheduleJson))
+            labels.Add("Automatic updates: configuration invalid");
+        else
+            labels.Add("Automatic updates: off");
+        if (!String.IsNullOrEmpty(latestJson))
+        {
+            string status = JsonString(latestJson, "status");
+            string latest = JsonString(latestJson, "latest_version");
+            if ((status == "downloaded" || status == "already_staged") && !String.IsNullOrEmpty(latest))
+                labels.Add("Update " + latest + " ready to install");
+            else if (status == "up_to_date" || status == "installed_newer")
+                labels.Add("Last automatic check: up to date");
+            else if (status == "no_release")
+                labels.Add("Last automatic check: no release");
+            else if (status == "asset_missing")
+                labels.Add("Last automatic check: no Windows setup");
+            else if (status == "error")
+                labels.Add("Last automatic check failed");
+        }
+        return labels.ToArray();
+    }
+
+    internal static UpdateCheckResult InterpretUpdateCheck(string json, string version, string channel)
+    {
+        string error = JsonString(json, "error");
+        if (!String.IsNullOrEmpty(error))
+            return UpdateCheckResult.Failure("Could not check for updates: " + error);
+        string status = JsonString(json, "status");
+        if (String.IsNullOrEmpty(status))
+            return UpdateCheckResult.Failure("The update check did not return a status.");
+        string latest = JsonString(json, "latest_version");
+        switch (status)
+        {
+            case "up_to_date":
+                return new UpdateCheckResult(status, "Up to date", "Zink Probe " + version + " is up to date.");
+            case "installed_newer":
+                return new UpdateCheckResult(status, "Installed version is newer than the latest release",
+                    "Zink Probe " + version + " is newer than the latest published release" +
+                    (String.IsNullOrEmpty(latest) ? "" : " (" + latest + ")") + ".");
+            case "available":
+                if (String.IsNullOrEmpty(latest))
+                    return UpdateCheckResult.Failure("The update check reported an update without a version.");
+                string message = "Zink Probe " + version + " is installed. Version " + latest + " is available.";
+                string release = JsonString(json, "release_url");
+                if (!String.IsNullOrEmpty(release)) message += "\n\nRelease: " + release;
+                message += "\n\nApply a downloaded setup bundle while the queue is idle.";
+                return new UpdateCheckResult(status, "Update " + latest + " available", message);
+            case "no_release":
+                return new UpdateCheckResult(status, "No release on the " + channel + " channel",
+                    "No published release was found on the " + channel + " channel.");
+            case "asset_missing":
+                return new UpdateCheckResult(status,
+                    "No Windows setup bundle" + (String.IsNullOrEmpty(latest) ? "" : " for " + latest),
+                    "Release " + (latest ?? "unknown") + " does not include a Windows setup bundle.");
+            default:
+                return UpdateCheckResult.Failure("Unexpected update check result: " + status);
+        }
+    }
+
+    internal static string JsonString(string json, string name)
+    {
+        if (String.IsNullOrEmpty(json)) return null;
+        Match match = Regex.Match(json, "\"" + Regex.Escape(name) + "\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"");
+        if (!match.Success) return null;
+        string value = match.Groups[1].Value;
+        var output = new StringBuilder();
+        for (int index = 0; index < value.Length; index++)
+        {
+            char character = value[index];
+            if (character != '\\' || index + 1 >= value.Length)
+            {
+                output.Append(character);
+                continue;
+            }
+            char escaped = value[++index];
+            switch (escaped)
+            {
+                case 'n': output.Append('\n'); break;
+                case 'r': output.Append('\r'); break;
+                case 't': output.Append('\t'); break;
+                case 'b': output.Append('\b'); break;
+                case 'f': output.Append('\f'); break;
+                case 'u':
+                    {
+                        int code;
+                        if (index + 4 < value.Length &&
+                            Int32.TryParse(value.Substring(index + 1, 4), System.Globalization.NumberStyles.HexNumber,
+                                System.Globalization.CultureInfo.InvariantCulture, out code))
+                        {
+                            output.Append((char)code);
+                            index += 4;
+                        }
+                        else output.Append("\\u");
+                        break;
+                    }
+                default: output.Append(escaped); break;
+            }
+        }
+        return output.ToString();
+    }
+
+    private static string ReadUpdateFile(string name)
+    {
+        try
+        {
+            string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            if (String.IsNullOrEmpty(local)) return null;
+            string path = Path.Combine(local, "ZinkProbe", "queue-updates", name);
+            return File.Exists(path) ? File.ReadAllText(path) : null;
+        }
+        catch (Exception) { return null; }
+    }
+
     internal static dynamic TaskFolder()
     {
         dynamic scheduler = Activator.CreateInstance(Type.GetTypeFromProgID("Schedule.Service", true));
@@ -187,11 +386,106 @@ internal sealed class SelectTray : ApplicationContext
         }
         catch (Exception) { menu.Items.Add("Windows print queues unavailable").Enabled = false; }
         menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add(VersionLabel).Enabled = false;
+        foreach (string label in UpdateStatusLabels(ReadUpdateFile("schedule.json"), ReadUpdateFile("latest.json")))
+            menu.Items.Add(label).Enabled = false;
+        var check = new ToolStripMenuItem(checking ? "Checking for updates..." : "Check for updates...");
+        check.Enabled = !checking;
+        check.Click += (s, e) => BeginUpdateCheck();
+        menu.Items.Add(check);
+        if (!String.IsNullOrEmpty(lastCheckSummary)) menu.Items.Add(lastCheckSummary).Enabled = false;
+        menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Printers & scanners", null, (s, e) => RunMenuAction(delegate {
             Process.Start(new ProcessStartInfo("ms-settings:printers") { UseShellExecute = true });
         }));
         menu.Items.Add("Quit tray icon", null, (s, e) => ExitThread());
         return menu;
+    }
+
+    private void BeginUpdateCheck()
+    {
+        if (checking) return;
+        string version = Version;
+        if (!IsReleaseVersion(version))
+        {
+            MessageBox.Show("This build does not record a numbered release version, so it cannot check for updates.",
+                "HP Sprocket Select", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
+        checking = true;
+        lastCheckSummary = null;
+        var worker = new BackgroundWorker();
+        worker.DoWork += delegate(object sender, DoWorkEventArgs args) {
+            args.Result = RunUpdateCheck(version);
+        };
+        worker.RunWorkerCompleted += delegate(object sender, RunWorkerCompletedEventArgs args) {
+            checking = false;
+            UpdateCheckResult result = args.Error != null
+                ? UpdateCheckResult.Failure("The update check failed: " + args.Error.Message)
+                : args.Result as UpdateCheckResult;
+            if (result == null) result = UpdateCheckResult.Failure("The update check returned no result.");
+            lastCheckSummary = result.Summary;
+            ((BackgroundWorker)sender).Dispose();
+            if (disposed) return;
+            MessageBox.Show(result.Message, "HP Sprocket Select", MessageBoxButtons.OK,
+                result.Status == "error" ? MessageBoxIcon.Warning : MessageBoxIcon.Information);
+        };
+        worker.RunWorkerAsync();
+    }
+
+    private static string FindWorkerPython()
+    {
+        var names = new List<string>();
+        foreach (string name in PrinterSettings.InstalledPrinters) names.Add(name);
+        dynamic folder;
+        try { folder = TaskFolder(); }
+        catch (COMException) { return null; }
+        catch (UnauthorizedAccessException) { return null; }
+        foreach (var queue in SelectQueue.Installed(names))
+        {
+            string worker = queue.FindWorker(folder);
+            if (!String.IsNullOrEmpty(worker) && File.Exists(worker)) return worker;
+        }
+        return null;
+    }
+
+    private UpdateCheckResult RunUpdateCheck(string version)
+    {
+        try
+        {
+            string channel = UpdateChannel(version, ReadUpdateFile("schedule.json"));
+            string worker = FindWorkerPython();
+            if (String.IsNullOrEmpty(worker))
+                return UpdateCheckResult.Failure(
+                    "No installed Select queue was found to run the update check. Install a queue with the current setup bundle and try again.");
+            var start = new ProcessStartInfo(worker, UpdateCommandArguments(version, channel))
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                WorkingDirectory = Path.GetTempPath(),
+            };
+            using (var process = Process.Start(start))
+            {
+                if (process == null) return UpdateCheckResult.Failure("The update check could not start.");
+                Task<string> output = process.StandardOutput.ReadToEndAsync();
+                Task<string> errors = process.StandardError.ReadToEndAsync();
+                if (!process.WaitForExit(90000))
+                {
+                    try { process.Kill(); } catch (Exception) {}
+                    return UpdateCheckResult.Failure("The update check timed out.");
+                }
+                string result = InterpretUpdateCheck(output.Result, version, channel);
+                if (result.Status == "error" && process.ExitCode != 0 && !String.IsNullOrEmpty(errors.Result))
+                    return UpdateCheckResult.Failure("The update check failed: " + errors.Result.Trim());
+                return result;
+            }
+        }
+        catch (Exception error)
+        {
+            return UpdateCheckResult.Failure("The update check failed: " + error.Message);
+        }
     }
 
     private void AddQueue(SelectQueue queue, dynamic folder)
@@ -236,6 +530,7 @@ internal sealed class SelectTray : ApplicationContext
 
     protected override void Dispose(bool disposing)
     {
+        disposed = true;
         if (disposing)
         {
             tray.Visible = false;

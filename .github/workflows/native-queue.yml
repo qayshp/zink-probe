@@ -220,8 +220,19 @@ jobs:
           $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
           $traySource = (Get-Item -LiteralPath 'native/SelectTray.cs').FullName
           $trayExe = Join-Path (Get-Item -LiteralPath 'native-dist').FullName 'zink-tray.exe'
-          & $csc /nologo /target:winexe /optimize+ "/out:$trayExe" /r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:Microsoft.CSharp.dll $traySource
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $project = Get-Content -LiteralPath 'pyproject.toml' -Raw
+          $versionMatch = [regex]::Match($project, '(?m)^version\s*=\s*"([^"]+)"\s*$')
+          if (!$versionMatch.Success -or $versionMatch.Groups[1].Value -notmatch '^(?:0|[1-9][0-9]{0,8})\.(?:0|[1-9][0-9]{0,8})\.(?:0|[1-9][0-9]{0,8})(?:rc[1-9][0-9]{0,8})?$') {
+            throw 'Could not read a release version from pyproject.toml.'
+          }
+          $trayVersion = Join-Path ([IO.Path]::GetTempPath()) ('zink-tray-version-' + [guid]::NewGuid().ToString('N') + '.cs')
+          [IO.File]::WriteAllText($trayVersion, '[assembly: System.Reflection.AssemblyInformationalVersion("' + $versionMatch.Groups[1].Value + '")]' + "`r`n")
+          $trayCompile = 1
+          try {
+            & $csc /nologo /target:winexe /optimize+ "/out:$trayExe" /r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:Microsoft.CSharp.dll $traySource $trayVersion
+            $trayCompile = $LASTEXITCODE
+          } finally { Remove-Item -LiteralPath $trayVersion -Force -ErrorAction SilentlyContinue }
+          if ($trayCompile) { exit $trayCompile }
           Get-ChildItem build-pappl/vcnet/packages -Recurse -Filter *.dll | Where-Object { $_.FullName -match '\\bin\\x64\\(?:v142\\)?Release\\' } | Copy-Item -Destination native-dist
           Copy-Item build-pappl/LICENSE native-dist/PAPPL-LICENSE.txt
           Copy-Item build-pappl/NOTICE native-dist/PAPPL-NOTICE.txt

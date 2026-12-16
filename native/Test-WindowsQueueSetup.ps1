@@ -83,6 +83,80 @@ try {
     $receipt = Get-ZinkCaptureReceipt $layout
     if (@($receipt).Count -ne 1) { throw 'Expected exactly one captured synthetic page.' }
     $receiptHash = (Get-FileHash -LiteralPath $receipt.Receipt).Hash
+
+    # Exercise the wheel's lightweight update helper from the installed worker.
+    $workerTask = Get-ScheduledTask -TaskPath '\' -TaskName $layout.task
+    $workerPython = [regex]::Match($workerTask.Actions[0].Arguments, '^"([^"]+)"').Groups[1].Value
+    if (!$workerPython -or !(Test-Path -LiteralPath $workerPython -PathType Leaf)) {
+        throw 'Could not find the installed queue worker Python.'
+    }
+    $checkFixture = Join-Path ([IO.Path]::GetTempPath()) ('zink-worker-check-' + [guid]::NewGuid().ToString('N') + '.py')
+    $checkSource = @'
+import hashlib
+import io
+import json
+import runpy
+import sys
+
+from zink_probe import updates
+
+payload = b"fixture setup"
+tag = "v9.9.9"
+asset = "zink-windows-setup-x64.zip"
+url = f"{updates._RELEASES}/download/{tag}/{asset}"
+release = {
+    "draft": False,
+    "prerelease": False,
+    "tag_name": tag,
+    "assets": [
+        {
+            "name": asset,
+            "state": "uploaded",
+            "size": len(payload),
+            "digest": "sha256:" + hashlib.sha256(payload).hexdigest(),
+            "browser_download_url": url,
+        }
+    ],
+}
+
+
+def open_release(request_url, hosts, *, accept):
+    if request_url == updates._LATEST:
+        return io.BytesIO(json.dumps(release).encode())
+    raise AssertionError(f"Unexpected update URL: {request_url}")
+
+
+updates._open = open_release
+sys.argv = [
+    "zink_probe.update_check",
+    "--target",
+    "windows-setup",
+    "--installed-version",
+    "0.1.0",
+    "--channel",
+    "stable",
+]
+try:
+    runpy.run_module("zink_probe.update_check", run_name="__main__", alter_sys=True)
+except SystemExit as error:
+    if error.code not in (0, None):
+        raise
+if "zink_probe.unified_cli" in sys.modules:
+    raise AssertionError("Update helper loaded the full CLI")
+'@
+    try {
+        [IO.File]::WriteAllText($checkFixture, $checkSource, (New-Object Text.UTF8Encoding($false)))
+        $checkOutput = & $workerPython -I $checkFixture 2>&1 | Out-String
+        if ($LASTEXITCODE) { throw "Installed queue worker update check failed: $checkOutput" }
+        $check = $checkOutput | ConvertFrom-Json
+        if ($check.ok -ne $true -or $check.status -ne 'available' -or
+            $check.target -ne 'windows-setup' -or $check.installed_version -ne '0.1.0' -or
+            $check.latest_version -ne '9.9.9') {
+            throw "Unexpected installed queue worker update check result: $checkOutput"
+        }
+    } finally {
+        Remove-Item -LiteralPath $checkFixture -Force -ErrorAction SilentlyContinue
+    }
     $oldExe = (Get-ScheduledTask -TaskName $layout.task -TaskPath '\').Actions[0].Execute
     $oldProcess = Get-ZinkListener $layout $oldExe
     if (!$oldProcess) {
@@ -128,4 +202,4 @@ try {
     if (Get-ScheduledTask -TaskName $layout.task -ErrorAction SilentlyContinue) { & $remover @argsCommon }
     if (Get-ScheduledTask -TaskName $fill.task -ErrorAction SilentlyContinue) { & $remover @fillArgs }
 }
-Write-Output 'Windows capture installation, rollback, retry, single-page receipt and safe removal passed.'
+Write-Output 'Windows capture installation, rollback, retry, worker update check, single-page receipt and safe removal passed.'

@@ -50,6 +50,15 @@ after `2b67c33` passed temporary task registration and removal on Surface,
 including short-name ownership and refusal of changed arguments. Both printer
 queues and prior startup tasks were preserved. RC1 still contains the older helper.
 Scheduled execution, printer connections and phone state were outside this check.
+On 2026-12-15 the working tree added a Windows tray version line,
+automatic-update status lines and a **Check for updates...** action. The tray
+calls the lightweight `zink_probe.update_check` helper in the wheel instead of
+the full CLI. The same change adds `channel` and `installed_version` to
+`schedule_queue_updates.py status` on Windows, macOS and Linux. Offline Python
+tests cover the helper and scheduler fields. The Windows queue setup test now
+runs the helper from the installed queue worker with offline release metadata;
+that test still needs a Windows CI run. The C# tray change also needs a
+Windows build, UI lifecycle run and an interactive update-check click.
 
 ## Reproducible evidence without paper
 

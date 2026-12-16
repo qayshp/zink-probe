@@ -414,6 +414,10 @@ def main():
             result["enabled"] = False
         elif args.action == "status":
             result["enabled"] = (root / "schedule.json").is_file()
+            if result["enabled"]:
+                settings = load_settings(root, args.target)
+                result["channel"] = settings["channel"]
+                result["installed_version"] = settings["installed_version"]
             latest = root / "latest.json"
             if latest.is_file():
                 result["last_queue_check"] = json.loads(
