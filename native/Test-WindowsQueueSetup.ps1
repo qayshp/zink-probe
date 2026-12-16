@@ -24,13 +24,15 @@ $argsCommon = @{ Root = $root; PreparationMode = 'PreserveEdges'; Port = $port }
 $fill = Get-ZinkQueueLayout $root 'Capture' 'Fill' 0
 $fillArgs = @{ Root = $root; PreparationMode = 'Fill'; Port = $fill.port }
 $trayName = 'ZinkProbe-Tray-' + [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+$shortcutPath = Join-Path ([Environment]::GetFolderPath('Programs')) 'Zink Probe.lnk'
 if (!$Python) { $Python = Get-Command python.exe -CommandType Application | Select-Object -First 1 -ExpandProperty Source }
 if (!$Python) { throw 'Choose one Windows Python interpreter with -Python.' }
 $default = (Get-ZinkDefaultPrinter).Name
 $otherPrinters = @(Get-Printer | ForEach-Object Name | Sort-Object)
 if ($otherPrinters -contains $layout.queue -or $otherPrinters -contains $fill.queue -or
-    @(Get-ScheduledTask -TaskPath '\' | Where-Object TaskName -In @($layout.task,$fill.task,$trayName)).Count) {
-    throw 'This integration test requires unused Select capture queues and tray on a disposable Windows runner.'
+    @(Get-ScheduledTask -TaskPath '\' | Where-Object TaskName -In @($layout.task,$fill.task,$trayName)).Count -or
+    (Test-Path -LiteralPath $shortcutPath -PathType Leaf)) {
+    throw 'This integration test requires unused Select capture queues, tray and Start Menu shortcut on a disposable Windows runner.'
 }
 foreach ($name in 'zink-ipp.exe','zink-tray.exe') {
     $bytes = [IO.File]::ReadAllBytes((Resolve-Path (Join-Path $SetupDirectory "runtime/$name")).Path)
@@ -42,6 +44,9 @@ foreach ($name in 'zink-ipp.exe','zink-tray.exe') {
 function Assert-Unregistered {
     if (@(Get-ScheduledTask -TaskPath '\' | Where-Object TaskName -In @($layout.task,$fill.task,$trayName)).Count) {
         throw 'A test queue task or shared tray task was left registered.'
+    }
+    if (Test-Path -LiteralPath $shortcutPath -PathType Leaf) {
+        throw 'The test tray Start Menu shortcut was left behind.'
     }
     if ((Get-ZinkDefaultPrinter).Name -ne $default) { throw 'Setup changed the default printer.' }
     $currentPrinters = @(Get-Printer | ForEach-Object Name | Sort-Object)
@@ -187,13 +192,19 @@ if "zink_probe.unified_cli" in sys.modules:
     }
     $tray = Get-ScheduledTask -TaskPath '\' -TaskName $trayName
     if ($tray.Actions[0].Execute -notlike '*\zink-tray.exe') { throw 'The shared tray action is missing.' }
+    if (!(Test-Path -LiteralPath $shortcutPath -PathType Leaf)) { throw 'The shared tray Start Menu shortcut is missing.' }
+    $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut($shortcutPath)
+    if ($shortcut.TargetPath -ne $tray.Actions[0].Execute) { throw 'The tray Start Menu shortcut points to the wrong executable.' }
     # Both layouts share a login task. Removing the first keeps the tray available.
     & $installer @fillArgs -Python $python
     if ((Get-ScheduledTask -TaskPath '\' -TaskName $trayName).Actions[0].Execute -ne $tray.Actions[0].Execute) {
         throw 'The second capture queue replaced the first tray action.'
     }
+    $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut($shortcutPath)
+    if ($shortcut.TargetPath -ne $tray.Actions[0].Execute) { throw 'The second setup changed the tray Start Menu shortcut.' }
     & $remover @argsCommon
     if (!(Get-ScheduledTask -TaskPath '\' -TaskName $trayName)) { throw 'Removing the first queue removed the shared tray.' }
+    if (!(Test-Path -LiteralPath $shortcutPath -PathType Leaf)) { throw 'Removing the first queue removed the tray Start Menu shortcut.' }
     & $remover @fillArgs
     Assert-Unregistered
     if (!(Test-Path -LiteralPath $receipt.Receipt) -or !(Test-Path -LiteralPath $receipt.Preview)) { throw 'Removal deleted capture history.' }
@@ -202,4 +213,4 @@ if "zink_probe.unified_cli" in sys.modules:
     if (Get-ScheduledTask -TaskName $layout.task -ErrorAction SilentlyContinue) { & $remover @argsCommon }
     if (Get-ScheduledTask -TaskName $fill.task -ErrorAction SilentlyContinue) { & $remover @fillArgs }
 }
-Write-Output 'Windows capture installation, rollback, retry, worker update check, single-page receipt and safe removal passed.'
+Write-Output 'Windows capture installation, rollback, retry, worker update check, tray shortcut, single-page receipt and safe removal passed.'

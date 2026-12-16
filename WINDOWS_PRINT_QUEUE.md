@@ -154,9 +154,17 @@ not download or install anything. To stage an update automatically, enable
 the schedule below; to apply a staged setup, use that section during an idle
 window.
 
+Setup adds a **Zink Probe** shortcut to the current account's Start Menu. It
+starts `zink-tray.exe` when the tray is not running. The tray executable is
+stored under `%LOCALAPPDATA%\ZinkProbeTray\<sha256>\`. Each queue's bridge and
+Python worker are stored under
+`%LOCALAPPDATA%\ZinkProbe\<profile>\<mode>\runtime\<id>\`. Removing the last
+Select queue removes the shared tray task and its Start Menu shortcut.
+
 **Quit tray icon** closes the menu app. Queues continue accepting jobs. The
-icon starts again at your next sign-in. To bring it back sooner, run
-`Install-SelectTray.ps1` again from the new setup bundle under the same account.
+icon starts again at your next sign-in. To bring it back sooner, open **Zink
+Probe** from the Start Menu or run `Install-SelectTray.ps1` again from the new
+setup bundle under the same account.
 The icon reports the state of each **bridge**. A stopped bridge has a **Start
 bridge and process queued jobs** action. Starting a live bridge can process
 work already waiting in Windows. The icon does not poll the Bluetooth printer.

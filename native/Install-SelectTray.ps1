@@ -9,6 +9,7 @@ $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
 $sid = $identity.User.Value
 $taskName = "ZinkProbe-Tray-$sid"
 $trayRoot = Join-Path $env:LOCALAPPDATA 'ZinkProbeTray'
+$trayExePattern = '^' + [regex]::Escape($trayRoot + '\') + '[a-f0-9]{64}\\zink-tray\.exe$'
 
 function Get-AccountSid([string]$Id) {
     if ($Id -match '^S-\d-') { return $Id }
@@ -16,11 +17,10 @@ function Get-AccountSid([string]$Id) {
 }
 
 function Assert-TrayTask($Task) {
-    $pattern = '^' + [regex]::Escape($trayRoot + '\') + '[a-f0-9]{64}\\zink-tray\.exe$'
     $actions = @($Task.Actions)
     if ((Get-AccountSid $Task.Principal.UserId) -ne $sid -or $Task.Principal.RunLevel -ne 'Limited' -or
         $Task.Principal.LogonType -ne 'Interactive' -or $actions.Count -ne 1 -or
-        $actions[0].Arguments -or $actions[0].Execute -notmatch $pattern) {
+        $actions[0].Arguments -or $actions[0].Execute -notmatch $trayExePattern) {
         throw 'A different task is registered with the Select tray task name. Its registration was preserved.'
     }
 }
@@ -28,6 +28,45 @@ function Assert-TrayTask($Task) {
 function Confirm-RegularPath([string]$Path) {
     if ((Get-Item -LiteralPath $Path -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) {
         throw "Choose a regular local directory for the tray. Redirected path: $Path"
+    }
+}
+
+function Get-TrayShortcutPath {
+    $programs = [Environment]::GetFolderPath([Environment+SpecialFolder]::Programs)
+    if ([string]::IsNullOrWhiteSpace($programs)) {
+        throw 'Windows could not locate the Start Menu folder for this account.'
+    }
+    [IO.Directory]::CreateDirectory($programs) | Out-Null
+    return (Join-Path $programs 'Zink Probe.lnk')
+}
+
+function Set-TrayShortcut([string]$Exe) {
+    $path = Get-TrayShortcutPath
+    $shell = New-Object -ComObject WScript.Shell
+    try {
+        $link = $shell.CreateShortcut($path)
+        $link.TargetPath = $Exe
+        $link.Arguments = ''
+        $link.WorkingDirectory = Split-Path -Parent $Exe
+        $link.Description = 'HP Sprocket Select print queues in the notification area.'
+        $link.IconLocation = (Join-Path $env:WINDIR 'System32\shell32.dll') + ',17'
+        $link.Save()
+    } finally {
+        [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($shell)
+    }
+}
+
+function Remove-TrayShortcutIfOwned {
+    $programs = [Environment]::GetFolderPath([Environment+SpecialFolder]::Programs)
+    if ([string]::IsNullOrWhiteSpace($programs)) { return }
+    $path = Join-Path $programs 'Zink Probe.lnk'
+    if (!(Test-Path -LiteralPath $path -PathType Leaf)) { return }
+    $shell = New-Object -ComObject WScript.Shell
+    try {
+        $target = $shell.CreateShortcut($path).TargetPath
+        if ($target -match $trayExePattern) { Remove-Item -LiteralPath $path -Force }
+    } finally {
+        [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($shell)
     }
 }
 
@@ -41,7 +80,7 @@ try {
     if ($task) { Assert-TrayTask $task }
 
     if ($RemoveIfUnused) {
-        if (!$task) { return }
+        if (!$task) { Remove-TrayShortcutIfOwned; return }
         $bridgeNames = @('ZinkProbe-Select', 'ZinkProbe-Select-Live', 'ZinkProbe-Select-PreserveEdges', 'ZinkProbe-Select-PreserveEdges-Live')
         $bridges = @(Get-ScheduledTask -TaskPath '\' | Where-Object {
             $_.TaskName -in $bridgeNames -and (Get-AccountSid $_.Principal.UserId) -eq $sid
@@ -49,6 +88,7 @@ try {
         if ($bridges.Count) { return }
         if ($task.State -in @('Running','Queued')) { Stop-ScheduledTask -InputObject $task }
         Unregister-ScheduledTask -InputObject $task -Confirm:$false
+        Remove-TrayShortcutIfOwned
         return
     }
 
@@ -76,26 +116,37 @@ try {
     Confirm-RegularPath $exe
     if ((Get-FileHash -LiteralPath $exe).Hash -ne $hash) { throw 'The installed tray executable differs from its expected checksum.' }
 
-    $action = New-ScheduledTaskAction -Execute $exe
-    if ($task) {
-        if ($task.Actions[0].Execute -ne $exe) {
-            # Running tray instances finish normally. New launches use this version.
-            Set-ScheduledTask -TaskPath '\' -TaskName $taskName -Action $action | Out-Null
-        }
-    } else {
-        $trigger = New-ScheduledTaskTrigger -AtLogOn -User $identity.Name
-        $principal = New-ScheduledTaskPrincipal -UserId $sid -LogonType Interactive -RunLevel Limited
-        $settings = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -ExecutionTimeLimit ([TimeSpan]::Zero) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
-        Register-ScheduledTask -TaskPath '\' -TaskName $taskName -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Description 'HP Sprocket Select print queues in the notification area.' | Out-Null
-    }
+    $shortcutPath = Get-TrayShortcutPath
+    $shortcutBefore = if (Test-Path -LiteralPath $shortcutPath -PathType Leaf) { [IO.File]::ReadAllBytes($shortcutPath) } else { $null }
+    $taskChanged = $false
+    $taskCreated = $false
     try {
+        Set-TrayShortcut $exe
+        $action = New-ScheduledTaskAction -Execute $exe
+        if ($task) {
+            if ($task.Actions[0].Execute -ne $exe) {
+                # Running tray instances finish normally. New launches use this version.
+                Set-ScheduledTask -TaskPath '\' -TaskName $taskName -Action $action | Out-Null
+                $taskChanged = $true
+            }
+        } else {
+            $trigger = New-ScheduledTaskTrigger -AtLogOn -User $identity.Name
+            $principal = New-ScheduledTaskPrincipal -UserId $sid -LogonType Interactive -RunLevel Limited
+            $settings = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -ExecutionTimeLimit ([TimeSpan]::Zero) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
+            Register-ScheduledTask -TaskPath '\' -TaskName $taskName -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Description 'HP Sprocket Select print queues in the notification area.' | Out-Null
+            $taskCreated = $true
+        }
         if (!$task -or $task.State -notin @('Running','Queued')) {
             Start-ScheduledTask -TaskPath '\' -TaskName $taskName
         }
     } catch {
-        if (!$task) {
+        try {
+            if ($null -ne $shortcutBefore) { [IO.File]::WriteAllBytes($shortcutPath, $shortcutBefore) }
+            elseif (Test-Path -LiteralPath $shortcutPath -PathType Leaf) { Remove-Item -LiteralPath $shortcutPath -Force }
+        } catch {}
+        if ($taskCreated) {
             Unregister-ScheduledTask -TaskName $taskName -TaskPath '\' -Confirm:$false
-        } elseif ($task.Actions[0].Execute -ne $exe) {
+        } elseif ($taskChanged) {
             Set-ScheduledTask -TaskPath '\' -TaskName $taskName -Action $task.Actions | Out-Null
         }
         throw
