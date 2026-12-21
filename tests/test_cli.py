@@ -1,10 +1,12 @@
 import asyncio
+import tomllib
 from argparse import Namespace
+from pathlib import Path
 
 import pytest
 from test_protocol import FakeConnection
 
-from zink_probe import cli
+from zink_probe import __version__, cli
 from zink_probe.protocol import ProtocolError
 
 
@@ -49,6 +51,13 @@ def harness(monkeypatch, model=0x48D3, rfcomm_fails=False):
 
 def args():
     return Namespace(command="probe", ble_id=None, scan_seconds=1, timeout=1)
+
+
+def test_package_version_matches_pyproject():
+    project = Path(__file__).resolve().parents[1] / "pyproject.toml"
+    with project.open("rb") as file:
+        expected = tomllib.load(file)["project"]["version"]
+    assert __version__ == expected
 
 
 def test_full_two_transport_probe(monkeypatch):

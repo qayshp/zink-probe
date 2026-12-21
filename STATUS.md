@@ -81,8 +81,11 @@ passed. Its uploaded `validation.json` and `registration-check.json` record
 `bluetooth_opened: false`.
 
 On 2026-12-21, the package version in [pyproject.toml](pyproject.toml) changed
-from `0.1.0rc1` to `0.1.0rc2`, and the [diagnostic CLI](src/zink_probe/cli.py)
-uses the same string. A live candidate-channel update check for installed
+from `0.1.0rc1` to `0.1.0rc2`. The package reads its version from
+`pyproject.toml` when run from source and from installed package metadata in a
+wheel. A test checks that `__version__` matches `pyproject.toml`, and the
+[diagnostic CLI](src/zink_probe/cli.py) uses the same string. A live
+candidate-channel update check for installed
 `0.1.0rc2` reported `installed_newer` against published `v0.1.0rc1` instead of
 `up_to_date`, so development builds are distinct from RC1. The published
 release and its documented install file names remain `v0.1.0rc1`.
