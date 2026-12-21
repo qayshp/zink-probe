@@ -47,6 +47,60 @@ def registration_commands(queue, port, description):
     ]
 
 
+def wait_for_ppd(queue, *, timeout=30.0, interval=0.25, process=None):
+    """Wait until CUPS has loaded the PPD that lpadmin -m everywhere builds.
+
+    CUPS builds an IPP Everywhere PPD in a background thread, so the first
+    lpadmin command can return before the queue has filters. Until the PPD is
+    loaded, lpstat does not report a PPD interface for the queue.
+    """
+    if timeout <= 0 or interval <= 0:
+        raise ValueError("PPD wait timeout and interval must be positive")
+    lpstat = shutil.which("lpstat") or "/usr/sbin/lpstat"
+    started = time.monotonic()
+    attempts = 0
+    while True:
+        if process is not None and process.poll() is not None:
+            raise RuntimeError(
+                "Capture bridge exited during queue registration with exit code "
+                f"{process.returncode}"
+            )
+        attempts += 1
+        try:
+            listing = subprocess.check_output(
+                [lpstat, "-l", "-p", queue],
+                text=True,
+                stderr=subprocess.DEVNULL,
+                env={**os.environ, "LC_ALL": "C"},
+            )
+        except (OSError, subprocess.CalledProcessError):
+            listing = ""
+        interface = next(
+            (
+                line.split(": ", 1)[1]
+                for line in listing.splitlines()
+                if line.startswith("\tInterface: ") and line.rstrip().endswith(".ppd")
+            ),
+            None,
+        )
+        elapsed = time.monotonic() - started
+        if interface is not None:
+            return {
+                "check": "lpstat -l -p reports a PPD interface",
+                "interface": interface,
+                "ready": True,
+                "attempts": attempts,
+                "elapsed_seconds": round(elapsed, 3),
+                "timeout_seconds": timeout,
+            }
+        if elapsed >= timeout:
+            raise TimeoutError(
+                f"CUPS did not load the PPD for {queue} within {timeout:g} "
+                f"seconds after {attempts} checks; inspect the CUPS error log"
+            )
+        time.sleep(min(interval, timeout - elapsed))
+
+
 def unit_quote(value):
     value = str(value)
     if any(ord(c) < 32 for c in value):

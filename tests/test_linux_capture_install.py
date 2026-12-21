@@ -1,19 +1,49 @@
-"""Capture service planning and fail-closed installation; no system changes."""
+"""Capture service planning, registration wait and installation; no system changes."""
 
 import importlib.util
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
 
 import pytest
 
+NATIVE = Path(__file__).resolve().parents[1] / "native"
 spec = importlib.util.spec_from_file_location(
-    "install_linux_capture",
-    Path(__file__).resolve().parents[1] / "native/install_linux_capture.py",
+    "install_linux_capture", NATIVE / "install_linux_capture.py"
 )
 installer = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(installer)
+
+smoke_spec = importlib.util.spec_from_file_location(
+    "cups_capture_smoke", NATIVE / "cups_capture_smoke.py"
+)
+smoke = importlib.util.module_from_spec(smoke_spec)
+sys.path.insert(0, str(NATIVE))
+try:
+    smoke_spec.loader.exec_module(smoke)
+finally:
+    sys.path.remove(str(NATIVE))
+validator = sys.modules["validate_linux_capture"]
+
+
+@pytest.fixture
+def fake_clock(monkeypatch):
+    now = 0.0
+    sleeps = []
+
+    def monotonic():
+        return now
+
+    def sleep(seconds):
+        nonlocal now
+        sleeps.append(seconds)
+        now += seconds
+
+    monkeypatch.setattr(installer.time, "monotonic", monotonic)
+    monkeypatch.setattr(installer.time, "sleep", sleep)
+    return sleeps
 
 
 def test_plan_is_capture_only_and_separates_profiles(tmp_path):
@@ -38,6 +68,139 @@ def test_plan_is_capture_only_and_separates_profiles(tmp_path):
         base = configure[configure.index("-v") + 1]
         assert base.endswith("/ipp/print")
         assert enable[enable.index("-v") + 1] == base + "?version=1.0"
+
+
+def test_wait_for_ppd_polls_until_interface_is_ready(monkeypatch, fake_clock):
+    calls = []
+    listings = iter(
+        [
+            "printer Zink_CI_Capture now printing. enabled since Thu 01 Jan 1970.\n",
+            "printer Zink_CI_Capture is idle. enabled since Thu 01 Jan 1970.\n"
+            "\tInterface: /etc/cups/ppd/Zink_CI_Capture.ppd\n",
+        ]
+    )
+
+    def fake_check_output(command, **kwargs):
+        calls.append((command, kwargs))
+        return next(listings)
+
+    monkeypatch.setattr(installer.subprocess, "check_output", fake_check_output)
+    result = installer.wait_for_ppd("Zink_CI_Capture", timeout=1.0, interval=0.25)
+    assert result == {
+        "check": "lpstat -l -p reports a PPD interface",
+        "interface": "/etc/cups/ppd/Zink_CI_Capture.ppd",
+        "ready": True,
+        "attempts": 2,
+        "elapsed_seconds": 0.25,
+        "timeout_seconds": 1.0,
+    }
+    assert fake_clock == [0.25]
+    assert calls[0][0][1:] == ["-l", "-p", "Zink_CI_Capture"]
+    assert calls[0][1]["env"]["LC_ALL"] == "C"
+
+
+def test_wait_for_ppd_timeout_is_bounded(monkeypatch, fake_clock):
+    checks = 0
+
+    def fake_check_output(command, **kwargs):
+        nonlocal checks
+        checks += 1
+        raise subprocess.CalledProcessError(1, command)
+
+    monkeypatch.setattr(installer.subprocess, "check_output", fake_check_output)
+    with pytest.raises(TimeoutError, match="within 1 seconds after 5 checks"):
+        installer.wait_for_ppd("Zink_CI_Capture", timeout=1.0, interval=0.25)
+    assert checks == 5
+    assert fake_clock == [0.25, 0.25, 0.25, 0.25]
+
+
+def test_wait_for_ppd_stops_if_bridge_exits(monkeypatch):
+    class ExitedProcess:
+        returncode = 9
+
+        def poll(self):
+            return self.returncode
+
+    monkeypatch.setattr(
+        installer.subprocess,
+        "check_output",
+        lambda *a, **kw: pytest.fail("No check should run after the bridge exits"),
+    )
+    with pytest.raises(RuntimeError, match="exited during queue registration"):
+        installer.wait_for_ppd("Zink_CI_Capture", process=ExitedProcess())
+
+
+def test_smoke_registers_queue_after_waiting_for_ppd(tmp_path, monkeypatch):
+    events = []
+    configure = ["lpadmin", "configure"]
+    enable = ["lpadmin", "enable"]
+    check = {
+        "check": "lpstat -l -p reports a PPD interface",
+        "interface": "/etc/cups/ppd/Zink_CI_Capture.ppd",
+        "ready": True,
+        "attempts": 2,
+        "elapsed_seconds": 0.25,
+        "timeout_seconds": 30.0,
+    }
+    process = object()
+
+    def fake_wait(queue, *, process):
+        events.append(("wait", queue, process))
+        return check
+
+    monkeypatch.setattr(
+        smoke, "registration_commands", lambda q, p, d: (configure, enable)
+    )
+    monkeypatch.setattr(
+        smoke, "command", lambda *args: events.append(("command", args))
+    )
+    monkeypatch.setattr(smoke, "wait_for_ppd", fake_wait)
+    record_path = tmp_path / "registration-check.json"
+    result = smoke.register_queue("Zink_CI_Capture", 8632, process, record_path)
+    assert result is check
+    assert events == [
+        ("command", tuple(configure)),
+        ("wait", "Zink_CI_Capture", process),
+        ("command", tuple(enable)),
+    ]
+    assert json.loads(record_path.read_text()) == check
+
+
+def test_smoke_records_ppd_wait_failure(tmp_path, monkeypatch):
+    events = []
+    configure = ["lpadmin", "configure"]
+    enable = ["lpadmin", "enable"]
+    monkeypatch.setattr(
+        smoke, "registration_commands", lambda q, p, d: (configure, enable)
+    )
+    monkeypatch.setattr(smoke, "command", lambda *args: events.append(args))
+
+    def fail_wait(queue, *, process):
+        raise TimeoutError("CUPS did not load the PPD")
+
+    monkeypatch.setattr(smoke, "wait_for_ppd", fail_wait)
+    record_path = tmp_path / "registration-check.json"
+    with pytest.raises(TimeoutError, match="did not load"):
+        smoke.register_queue("Zink_CI_Capture", 8632, None, record_path)
+    assert events == [tuple(configure)]
+    assert json.loads(record_path.read_text()) == {
+        "queue": "Zink_CI_Capture",
+        "ready": False,
+        "error": "CUPS did not load the PPD",
+    }
+
+
+def test_validator_requires_ready_registration_check(tmp_path):
+    with pytest.raises(ValueError, match="Registration check"):
+        smoke.validate(
+            tmp_path,
+            "Zink_CI_Capture",
+            None,
+            8632,
+            tmp_path / "output",
+            registration_check={"ready": False},
+        )
+    assert not (tmp_path / "output").exists()
 
 
 def test_service_argument_escaping_preserves_literal_paths():
@@ -112,3 +275,100 @@ def test_validator_refuses_hardware_even_with_optimized_python(tmp_path, extra):
     assert result.returncode != 0
     assert "Requires capture mode" in result.stderr
     assert not (tmp_path / "output").exists()
+
+
+def test_validator_records_registration_check(tmp_path, monkeypatch):
+    root = tmp_path / "capture"
+    root.mkdir()
+    for folder in ("incoming", "jobs", "spool"):
+        (root / folder).mkdir()
+    (root / "config.json").write_text(
+        json.dumps({"mode": "capture", "data_dir": str(root)})
+    )
+    queue = "Zink_CI_Capture"
+    port = 8632
+    check = {
+        "check": "lpstat -l -p reports a PPD interface",
+        "interface": "/etc/cups/ppd/Zink_CI_Capture.ppd",
+        "ready": True,
+        "attempts": 2,
+        "elapsed_seconds": 0.25,
+        "timeout_seconds": 30.0,
+    }
+    state = {"jobs": [], "cups": iter([9, 9, 8])}
+    original_read_bytes = Path.read_bytes
+
+    def fake_read_bytes(path):
+        if str(path) == f"/proc/{os.getpid()}/cmdline":
+            return (
+                b"\0".join(
+                    [
+                        b"zink-ipp",
+                        b"python",
+                        os.fsencode(root / "config.json"),
+                        b"incoming",
+                        b"spool",
+                        b"bridge.log",
+                        str(port).encode(),
+                    ]
+                )
+                + b"\0"
+            )
+        return original_read_bytes(path)
+
+    def fake_command(*args):
+        if args == ("lpstat", "-v", queue):
+            return f"device for {queue}: {validator.capture_uri(port)}"
+        if args == ("lpstat", "-W", "not-completed", "-o", queue):
+            return ""
+        if args == ("lpstat", "-W", "all", "-l", "-o", queue):
+            return ""
+        if args[0] == "lp":
+            title = args[args.index("-t") + 1]
+            number = len(state["jobs"]) + 1
+            job_state = 8 if number == 3 else 9
+            state["jobs"].append({"number": number, "title": title, "state": job_state})
+            if number <= 2:
+                job = root / "jobs" / f"capture-{number}"
+                job.mkdir()
+                (job / "result.json").write_text(
+                    json.dumps({"state": "captured", "bluetooth_opened": False})
+                )
+            if number == 1:
+                (root / "incoming" / "first.rgb").write_bytes(b"raw")
+            return f"request id is {queue}-{number} (1 file(s))\n"
+        raise AssertionError(f"Unexpected command: {args}")
+
+    def fake_exchange(port_arg, version, *, attrs=None, resource=None):
+        if port_arg == 631:
+            return 0, {"job-state": [next(state["cups"]).to_bytes(4, "big")]}
+        current = state["jobs"][-1] if state["jobs"] else None
+        if version == 10:
+            return 0, {
+                "job-state": [job["state"].to_bytes(4, "big") for job in state["jobs"]],
+                "job-id": [job["number"].to_bytes(4, "big") for job in state["jobs"]],
+            }
+        if version == 9:
+            assert current is not None
+            return 0, {
+                "job-name": [current["title"].encode()],
+                "job-state": [current["state"].to_bytes(4, "big")],
+            }
+        raise AssertionError(version)
+
+    monkeypatch.setattr(validator, "command", fake_command)
+    monkeypatch.setattr(validator, "exchange", fake_exchange)
+    monkeypatch.setattr(Path, "read_bytes", fake_read_bytes)
+    output = root / "validation"
+    smoke.validate(
+        root,
+        queue,
+        None,
+        port,
+        output,
+        bridge_pid=os.getpid(),
+        registration_check=check,
+    )
+    report = json.loads((output / "validation.json").read_text())
+    assert report["registration_check"] == check
+    assert report["cups_job_states_in_submission_order"] == [9, 9, 8]

@@ -62,7 +62,17 @@ passed the tray compile and UI lifecycle checks and the disposable setup test.
 That test ran the helper from the installed queue worker with offline release
 metadata and checked the Start Menu shortcut. It did not click the menu or
 contact GitHub; an interactive click remains unverified. The same run's Debian
-12 ARM64 job failed; its cause was not investigated.
+12 ARM64 job failed in the existing CUPS capture test because CUPS had not
+loaded the queue PPD before the next `lpadmin` command and print submission.
+That race was not related to the Windows changes.
+
+On 2026-12-21, a local change based on `27ec25f` fixes the Debian race. The
+smoke test now waits up to 30 seconds for CUPS to report the queue PPD
+interface before the second `lpadmin` command. It records the wait result as
+`registration_check` in `validation.json` and writes `registration-check.json`
+for success or failure. Unit tests cover the ready, timeout, bridge-exit and
+registration wiring paths with a fake clock. The Debian 12 ARM64 CI job has not
+been rerun.
 
 ## Reproducible evidence without paper
 

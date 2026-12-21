@@ -116,6 +116,12 @@ installed a capture queue, use the updated bridge on a fresh test instance,
 or update the existing capture device URI while it is idle after confirming
 it points to your service.
 Use the generated command if you chose a different port or layout.
+The Debian 12 ARM64 smoke test waits up to 30 seconds for CUPS to load the
+PPD after the first command before it runs the second command and submits
+jobs. It checks `lpstat -l -p` for the PPD interface and records the result as
+`registration_check` in `validation.json`. It also writes
+`registration-check.json` for both success and failure. A timeout fails the
+test.
 [OpenPrinting CUPS administration guide](https://openprinting.github.io/cups/doc/admin.html)
 
 ```sh

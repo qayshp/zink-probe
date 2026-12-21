@@ -164,6 +164,7 @@ jobs:
             logs/debian-cancel/
             logs/debian-cups*.log
             logs/debian-cups/validation/validation.json
+            logs/debian-cups/registration-check.json
             logs/debian-cups/capture/bridge.log
           retention-days: 14
       - name: Upload the tested Debian 12 bridge

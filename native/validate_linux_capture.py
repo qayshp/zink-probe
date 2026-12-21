@@ -24,7 +24,15 @@ def require(condition, message):
         raise ValueError(message)
 
 
-def validate(root, queue, service, port, output, *, bridge_pid=None):
+def validate(
+    root, queue, service, port, output, *, bridge_pid=None, registration_check=None
+):
+    if registration_check is not None:
+        require(
+            isinstance(registration_check, dict)
+            and registration_check.get("ready") is True,
+            "Registration check must report a ready PPD",
+        )
     root = root.resolve()
     config = json.loads((root / "config.json").read_text())
     require(
@@ -219,6 +227,11 @@ def validate(root, queue, service, port, output, *, bridge_pid=None):
     report = {
         "queue": queue,
         "mode": "capture",
+        **(
+            {"registration_check": registration_check}
+            if registration_check is not None
+            else {}
+        ),
         "cups_submissions": submitted,
         "correlated_jobs": correlated,
         "native_job_states": sorted(states),

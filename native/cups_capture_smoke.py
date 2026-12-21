@@ -9,9 +9,25 @@ import sys
 import time
 from pathlib import Path
 
-from install_linux_capture import registration_commands
+from install_linux_capture import registration_commands, wait_for_ppd
 from smoke import exchange
 from validate_linux_capture import command, validate
+
+
+def register_queue(queue, port, process, record_path):
+    configure, enable = registration_commands(queue, port, "CI capture")
+    command(*configure)
+    try:
+        registration_check = wait_for_ppd(queue, process=process)
+    except (RuntimeError, TimeoutError) as error:
+        record_path.write_text(
+            json.dumps({"queue": queue, "ready": False, "error": str(error)}, indent=2)
+            + "\n"
+        )
+        raise
+    record_path.write_text(json.dumps(registration_check, indent=2) + "\n")
+    command(*enable)
+    return registration_check
 
 
 def main():
@@ -68,10 +84,17 @@ def main():
                     time.sleep(0.25)
             else:
                 raise TimeoutError("Capture bridge did not start")
-            for registration in registration_commands(queue, port, "CI capture"):
-                command(*registration)
+            registration_check = register_queue(
+                queue, port, process, root / "registration-check.json"
+            )
             validate(
-                data, queue, None, port, root / "validation", bridge_pid=process.pid
+                data,
+                queue,
+                None,
+                port,
+                root / "validation",
+                bridge_pid=process.pid,
+                registration_check=registration_check,
             )
         finally:
             process.terminate()
