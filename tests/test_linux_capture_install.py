@@ -278,7 +278,7 @@ def test_validator_refuses_hardware_even_with_optimized_python(tmp_path, extra):
 
 
 def test_validator_records_registration_check(tmp_path, monkeypatch):
-    root = tmp_path / "capture"
+    root = (tmp_path / "capture").resolve()
     root.mkdir()
     for folder in ("incoming", "jobs", "spool"):
         (root / folder).mkdir()
@@ -297,9 +297,10 @@ def test_validator_records_registration_check(tmp_path, monkeypatch):
     }
     state = {"jobs": [], "cups": iter([9, 9, 8])}
     original_read_bytes = Path.read_bytes
+    cmdline = Path("/proc") / str(os.getpid()) / "cmdline"
 
     def fake_read_bytes(path):
-        if str(path) == f"/proc/{os.getpid()}/cmdline":
+        if path == cmdline:
             return (
                 b"\0".join(
                     [
