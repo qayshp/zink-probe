@@ -16,10 +16,12 @@ before relying on this snapshot. See the [roadmap](DRIVER_ROADMAP.md) for outsta
 - Development code through `390adf5` adds a Windows tray with windowless
   listeners and optional socket activation for Mac/Linux capture queues.
   [Changes since RC1](https://github.com/qayshp/zink-probe/compare/v0.1.0rc1...f12f2d8)
-  still carry `0.1.0rc1` in [package metadata](pyproject.toml).
+  Current source reports package version `0.1.0rc2` in
+  [package metadata](pyproject.toml), while the published release remains
+  `v0.1.0rc1`.
   Use `python -m pip show zink-probe` in the active environment **and** the
   build's source SHA or release manifest. The older [diagnostic CLI](src/zink_probe/cli.py)
-  hard-codes `0.1.0`. That string does not identify a stable release.
+  uses the same version string.
 - iPhone installs require [Xcode development signing](ios/README.md).
   Record scheme, source SHA and build number together. There is no published
   App Store build. Development access does not establish distribution approval.
@@ -66,13 +68,24 @@ contact GitHub; an interactive click remains unverified. The same run's Debian
 loaded the queue PPD before the next `lpadmin` command and print submission.
 That race was not related to the Windows changes.
 
-On 2026-12-21, a local change based on `27ec25f` fixes the Debian race. The
-smoke test now waits up to 30 seconds for CUPS to report the queue PPD
-interface before the second `lpadmin` command. It records the wait result as
-`registration_check` in `validation.json` and writes `registration-check.json`
-for success or failure. Unit tests cover the ready, timeout, bridge-exit and
-registration wiring paths with a fake clock. The Debian 12 ARM64 CI job has not
-been rerun.
+On 2026-12-21, commit `06f2207` fixes the Debian race. The smoke test waits
+up to 30 seconds for CUPS to report the queue PPD interface before the second
+`lpadmin` command. It records the wait result as `registration_check` in
+`validation.json` and writes `registration-check.json` for success or failure.
+Unit tests cover the ready, timeout, bridge-exit and registration wiring paths
+with a fake clock. The [Debian 12 ARM64 job of native run 50790317705](https://github.com/qayshp/zink-probe/actions/runs/50790317705/job/156738618557)
+passed. Its uploaded `validation.json` and `registration-check.json` record
+`registration_check` as ready after 1 check in 0.007 seconds, with interface
+`/etc/cups/ppd/Zink_CI_Capture.ppd`. The two one-page jobs completed (states
+9, 9) and the two-page job was rejected (state 7); both captures recorded
+`bluetooth_opened: false`.
+
+On 2026-12-21, the package version in [pyproject.toml](pyproject.toml) changed
+from `0.1.0rc1` to `0.1.0rc2`, and the [diagnostic CLI](src/zink_probe/cli.py)
+uses the same string. A live candidate-channel update check for installed
+`0.1.0rc2` reported `installed_newer` against published `v0.1.0rc1` instead of
+`up_to_date`, so development builds are distinct from RC1. The published
+release and its documented install file names remain `v0.1.0rc1`.
 
 ## Reproducible evidence without paper
 

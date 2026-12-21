@@ -5,6 +5,7 @@ import sys
 from datetime import UTC, datetime
 from pathlib import Path
 
+from . import __version__
 from .ble import BleConnection, discover
 from .capabilities import read_capabilities, read_metrics
 from .probe import (
@@ -28,7 +29,7 @@ def parser():
     p = argparse.ArgumentParser(
         description="HP Sprocket Select diagnostics; read-only probe and explicit temporary settings test"
     )
-    p.add_argument("--version", action="version", version="%(prog)s 0.1.0")
+    p.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     sub = p.add_subparsers(dest="command", required=True)
     for name in ("discover", "probe", "settings-test"):
         cmd = sub.add_parser(name)
