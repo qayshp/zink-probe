@@ -16,7 +16,7 @@ before relying on this snapshot. See the [roadmap](DRIVER_ROADMAP.md) for outsta
 - Development code through `390adf5` adds a Windows tray with windowless
   listeners and optional socket activation for Mac/Linux capture queues.
   [Changes since RC1](https://github.com/qayshp/zink-probe/compare/v0.1.0rc1...f12f2d8)
-  Current source reports package version `0.1.0rc2` in
+  are now built as package version `0.1.0rc2` in
   [package metadata](pyproject.toml), while the published release remains
   `v0.1.0rc1`.
   Use `python -m pip show zink-probe` in the active environment **and** the
