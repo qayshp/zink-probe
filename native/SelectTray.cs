@@ -226,12 +226,18 @@ internal sealed class SelectTray : ApplicationContext
         return Regex.IsMatch(value ?? "", @"^(?:0|[1-9][0-9]{0,8})\.(?:0|[1-9][0-9]{0,8})\.(?:0|[1-9][0-9]{0,8})(?:rc[1-9][0-9]{0,8})?$");
     }
 
-    internal static string UpdateCommandArguments(string version, string channel)
+    internal static string UpdateCommandArguments(string version, string channel, bool legacy = false)
     {
         if (!IsReleaseVersion(version))
             throw new ArgumentException("The installed version is not a release version.");
         if (channel != "stable" && channel != "candidate")
             throw new ArgumentException("The update channel must be stable or candidate.");
+        // Tray-only upgrades leave RC1 queue environments untouched. Pass values
+        // as argv to fixed code and use the same read-only API as the new helper.
+        if (legacy)
+            return "-I -c \"import json,sys; from zink_probe import updates; " +
+                "print(json.dumps(updates.check('windows-setup',installed=sys.argv[1],channel=sys.argv[2])))\" " +
+                version + " " + channel;
         return "-I -m zink_probe.update_check --target windows-setup --installed-version " +
             version + " --channel " + channel;
     }
@@ -449,7 +455,7 @@ internal sealed class SelectTray : ApplicationContext
         return null;
     }
 
-    private UpdateCheckResult RunUpdateCheck(string version)
+    internal static UpdateCheckResult RunUpdateCheck(string version)
     {
         try
         {
@@ -458,7 +464,9 @@ internal sealed class SelectTray : ApplicationContext
             if (String.IsNullOrEmpty(worker))
                 return UpdateCheckResult.Failure(
                     "No installed Select queue was found to run the update check. Install a queue with the current setup bundle and try again.");
-            var start = new ProcessStartInfo(worker, UpdateCommandArguments(version, channel))
+            string environment = Path.GetDirectoryName(Path.GetDirectoryName(worker));
+            bool legacy = !File.Exists(Path.Combine(environment, @"Lib\site-packages\zink_probe\update_check.py"));
+            var start = new ProcessStartInfo(worker, UpdateCommandArguments(version, channel, legacy))
             {
                 UseShellExecute = false,
                 CreateNoWindow = true,

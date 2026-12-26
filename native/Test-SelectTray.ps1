@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([switch]$TestUiLifecycle, [switch]$InspectInstalled)
+param([switch]$TestUiLifecycle, [switch]$InspectInstalled, [switch]$CheckRelease)
 $ErrorActionPreference = 'Stop'
 $work = Join-Path ([IO.Path]::GetTempPath()) ('zink-tray-' + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $work | Out-Null
@@ -19,6 +19,8 @@ try {
     $checks = @('--expected-version', $version)
     if ($TestUiLifecycle) { $checks += '--ui-lifecycle' }
     if ($InspectInstalled) { $checks += '--inspect-installed' }
+    # Explicitly opt into fetching public release metadata through an installed worker.
+    if ($CheckRelease) { $checks += '--check-release' }
     & $test @checks
     if ($LASTEXITCODE) { throw 'Select tray tests failed.' }
 } finally { Remove-Item -LiteralPath $work -Recurse -Force }

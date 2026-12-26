@@ -56,6 +56,29 @@ function Assert-Unregistered {
 if (Test-Path -LiteralPath $root) { throw 'Preflight created an installation directory.' }
 Assert-Unregistered
 try {
+    # This disposable account was checked for conflicting shortcuts above.
+    $trayInstaller = Join-Path $SetupDirectory 'Install-SelectTray.ps1'
+    $foreign = (New-Object -ComObject WScript.Shell).CreateShortcut($shortcutPath)
+    $foreign.TargetPath = Join-Path $env:WINDIR 'System32\notepad.exe'
+    $foreign.Save()
+    $before = (Get-FileHash -LiteralPath $shortcutPath).Hash
+    try {
+        try {
+            & $trayInstaller
+            throw 'Tray setup accepted a foreign Start Menu shortcut.'
+        } catch {
+            if ($_.Exception.Message -notlike '*unrelated Zink Probe shortcut*') { throw }
+        }
+        & $trayInstaller -RemoveIfUnused
+        if ((Get-FileHash -LiteralPath $shortcutPath).Hash -ne $before) {
+            throw 'Tray setup changed an unrelated Start Menu shortcut.'
+        }
+    } finally {
+        if ((Get-FileHash -LiteralPath $shortcutPath).Hash -eq $before) {
+            Remove-Item -LiteralPath $shortcutPath
+        }
+    }
+    Assert-Unregistered
     # Fail at registration, after the real task and capture listener started.
     function Add-Printer([string]$Name, [string]$IppURL) { throw 'Injected spooler failure for rollback test' }
     try {

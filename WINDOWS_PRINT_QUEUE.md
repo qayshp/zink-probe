@@ -136,16 +136,17 @@ or inspecting a queue submits no job. The menu lists the layouts and modes you a
 installed, so its entries may differ. Click a queue's **Open print queue** to
 see jobs in Windows, or **Printers & scanners** for settings.
 
-The menu also shows the installed Zink Probe **version** as a disabled line
-(for example `Version 0.1.0rc1`). The setup bundle sets this value when it
-builds `zink-tray.exe`. After you install a newer setup bundle, the line shows
-the new version. A second disabled line shows whether automatic queue updates
+The menu shows the running tray **version** (for example `Version 0.1.0rc2`).
+A tray-only upgrade leaves queue workers at their existing versions. If the
+tray was already running, choose **Quit tray icon** and reopen **Zink Probe**
+from Start to load the new version. A second disabled line shows whether automatic queue updates
 are on and the saved channel. When a scheduled check has run, another line
 shows its result, such as `Update 0.2.0rc1 ready to install` or
 `Last automatic check: up to date`.
 
 **Check for updates...** calls the lightweight `zink_probe.update_check`
-helper in one installed queue's Python environment. It runs the same verified
+helper in one installed queue's Python environment. With an RC1 worker the
+tray calls its existing `updates.check` function directly. Both run the same verified
 GitHub release check for the Windows setup bundle and does not submit a print
 job. The check uses the channel saved for automatic updates. Without a saved schedule, a prerelease build checks the candidate
 channel and a stable build checks the stable channel. A message shows the
@@ -160,6 +161,14 @@ stored under `%LOCALAPPDATA%\ZinkProbeTray\<sha256>\`. Each queue's bridge and
 Python worker are stored under
 `%LOCALAPPDATA%\ZinkProbe\<profile>\<mode>\runtime\<id>\`. Removing the last
 Select queue removes the shared tray task and its Start Menu shortcut.
+If setup finds a shortcut with a different target or custom arguments, it
+stops before replacing it. Check the existing shortcut and rename it if needed.
+
+For a read-only check from the source tree, run
+`./native/Test-SelectTray.ps1 -InspectInstalled -CheckRelease` in PowerShell.
+This compiles the checkout's tray code, inspects existing tasks and queries
+GitHub through an installed worker. It uses the checkout's version. Verify the
+running tray version separately. Omit `-CheckRelease` to stay offline.
 
 **Quit tray icon** closes the menu app. Queues continue accepting jobs. The
 icon starts again at your next sign-in. To bring it back sooner, open **Zink

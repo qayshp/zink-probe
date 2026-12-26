@@ -40,6 +40,17 @@ function Get-TrayShortcutPath {
     return (Join-Path $programs 'Zink Probe.lnk')
 }
 
+function Test-TrayShortcutOwner([string]$Path) {
+    Confirm-RegularPath $Path
+    $shell = New-Object -ComObject WScript.Shell
+    try {
+        $link = $shell.CreateShortcut($Path)
+        return ($link.TargetPath -match $trayExePattern -and !$link.Arguments)
+    } finally {
+        [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($shell)
+    }
+}
+
 function Set-TrayShortcut([string]$Exe) {
     $path = Get-TrayShortcutPath
     $shell = New-Object -ComObject WScript.Shell
@@ -61,13 +72,7 @@ function Remove-TrayShortcutIfOwned {
     if ([string]::IsNullOrWhiteSpace($programs)) { return }
     $path = Join-Path $programs 'Zink Probe.lnk'
     if (!(Test-Path -LiteralPath $path -PathType Leaf)) { return }
-    $shell = New-Object -ComObject WScript.Shell
-    try {
-        $target = $shell.CreateShortcut($path).TargetPath
-        if ($target -match $trayExePattern) { Remove-Item -LiteralPath $path -Force }
-    } finally {
-        [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($shell)
-    }
+    if (Test-TrayShortcutOwner $path) { Remove-Item -LiteralPath $path -Force }
 }
 
 # Different queue installations can converge on the same tray at the same time.
@@ -80,12 +85,12 @@ try {
     if ($task) { Assert-TrayTask $task }
 
     if ($RemoveIfUnused) {
-        if (!$task) { Remove-TrayShortcutIfOwned; return }
         $bridgeNames = @('ZinkProbe-Select', 'ZinkProbe-Select-Live', 'ZinkProbe-Select-PreserveEdges', 'ZinkProbe-Select-PreserveEdges-Live')
         $bridges = @(Get-ScheduledTask -TaskPath '\' | Where-Object {
             $_.TaskName -in $bridgeNames -and (Get-AccountSid $_.Principal.UserId) -eq $sid
         })
         if ($bridges.Count) { return }
+        if (!$task) { Remove-TrayShortcutIfOwned; return }
         if ($task.State -in @('Running','Queued')) { Stop-ScheduledTask -InputObject $task }
         Unregister-ScheduledTask -InputObject $task -Confirm:$false
         Remove-TrayShortcutIfOwned
@@ -117,7 +122,13 @@ try {
     if ((Get-FileHash -LiteralPath $exe).Hash -ne $hash) { throw 'The installed tray executable differs from its expected checksum.' }
 
     $shortcutPath = Get-TrayShortcutPath
-    $shortcutBefore = if (Test-Path -LiteralPath $shortcutPath -PathType Leaf) { [IO.File]::ReadAllBytes($shortcutPath) } else { $null }
+    $shortcutBefore = $null
+    if (Test-Path -LiteralPath $shortcutPath) {
+        if (!(Test-TrayShortcutOwner $shortcutPath)) {
+            throw 'An unrelated Zink Probe shortcut was preserved. Rename it before installing the tray.'
+        }
+        $shortcutBefore = [IO.File]::ReadAllBytes($shortcutPath)
+    }
     $taskChanged = $false
     $taskCreated = $false
     try {

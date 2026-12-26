@@ -79,6 +79,9 @@ internal static class SelectTrayTests
         Check(SelectTray.UpdateCommandArguments("0.1.0rc1", "candidate") ==
               "-I -m zink_probe.update_check --target windows-setup --installed-version 0.1.0rc1 --channel candidate",
               "Update check command");
+        var legacy = SelectTray.UpdateCommandArguments("0.1.0rc2", "candidate", true);
+        Check(legacy.StartsWith("-I -c \"") && legacy.Contains("updates.check('windows-setup'") &&
+              legacy.EndsWith("\" 0.1.0rc2 candidate"), "RC1 worker uses check only, with separate arguments");
         var upToDate = SelectTray.InterpretUpdateCheck(
             "{\"status\":\"up_to_date\",\"installed_version\":\"0.1.0rc1\",\"latest_version\":\"0.1.0rc1\",\"ok\":true}",
             "0.1.0rc1", "candidate");
@@ -113,6 +116,12 @@ internal static class SelectTrayTests
                 Check(task != null, "Could not verify task for " + queue.Name);
                 Console.WriteLine("{0}: {1}, scheduler state {2}", queue.Name, (string)task.Name, (int)task.State);
             }
+        }
+        if (Array.IndexOf(options, "--check-release") >= 0)
+        {
+            var result = SelectTray.RunUpdateCheck(SelectTray.Version);
+            Console.WriteLine("Tray release check: {0} ({1})", result.Message, result.Status);
+            Check(result.Status != "error", "Installed worker release check failed");
         }
         if (Array.IndexOf(options, "--ui-lifecycle") < 0) return;
 
