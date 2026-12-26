@@ -1,3 +1,4 @@
-# Versions used for the committed comparison; install in a separate environment.
-Pillow==13.0.0
+# Isolated research only. Use the upstream GHSA-rr9w-vmjp-9cg9 fix until
+# a patched wheel is available. See the experiment README for prerequisites.
+Pillow @ https://github.com/python-pillow/Pillow/archive/f1d7ae17507a9131ee5f7599dd045a6ef4d40e08.tar.gz#sha256=df52016021bf423b62e56a09d5feb303d3ff429c320df4b2dbe7dff6bff25e05
 numpy==2.5.4

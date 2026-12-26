@@ -1,5 +1,28 @@
 # Desktop release candidate validation
 
+## Pillow dependency review
+
+On 2026-12-26 both Dependabot alerts covered the same
+[ImageMath advisory](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9).
+PyPI had no patched release yet. The two research requirements now use
+[upstream's fix](https://github.com/python-pillow/Pillow/commit/f1d7ae17507a9131ee5f7599dd045a6ef4d40e08)
+with an archive digest. The isolated macOS ARM64 build (Python 3.14,
+Pillow 13.1.0.dev0, libjpeg-turbo 3.2.0) passed 8 renderer, 4 JPEG and 3
+firmware-header unit tests. All 18 host re-encodings of the CAL-03 bitmap
+matched the [original hashes and metrics](experiments/jpeg-quality/results.json).
+No firmware run or new physical comparison was needed.
+
+RC2's optional desktop image extra still uses published Pillow 13.x wheels.
+13.0.0 contains the affected code. The driver does not perform ImageMath
+division or modulo. [Preparation](src/zink_probe/images.py) accepts JPEG and
+PNG files and rejects signed integer images, covered by
+[regression tests](tests/test_images.py). This assessment is specific to this
+driver. When a patched release is available, raise the image extra minimum
+and replace both research source pins with that release after rechecking
+the image fixtures. Preserve the versions in the historical reports.
+
+## RC1 validation
+
 The [published `v0.1.0rc1` candidate](https://github.com/qayshp/zink-probe/releases/tag/v0.1.0rc1)
 was tested from clean environments on December 1, 2026. The release manifest
 identifies commit `63f7ba2aa2ca9e0eb3652211dc85e6ce52a782ca`. The downloads used

@@ -182,6 +182,17 @@ def test_reject_ambiguous_input(kind, match, monkeypatch):
         prepare_image(source)
 
 
+def test_reject_signed_integer_pixels_and_disguised_tiff(tmp_path):
+    # Keep the mode-I input from GHSA-rr9w-vmjp-9cg9 out of preparation.
+    integer_image = Image.new("I", (8, 12))
+    with pytest.raises(PreparationError, match="Unsupported input mode I"):
+        prepare_image(integer_image)
+    disguised = tmp_path / "photo.png"
+    integer_image.save(disguised, format="TIFF")
+    with pytest.raises(PreparationError):
+        prepare_image(disguised)
+
+
 def test_file_rejections_before_output(tmp_path, monkeypatch):
     source = Image.new("RGB", (8, 12), "red")
     path = tmp_path / "input.png"

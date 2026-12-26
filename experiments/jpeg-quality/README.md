@@ -1,5 +1,12 @@
 # Offline CAL-03 JPEG quality experiment
 
+**Research environment change (2026-12-26).** The committed results used
+Pillow 13.0.0. New installs build the SHA-256-pinned [upstream ImageMath
+fix](https://github.com/python-pillow/Pillow/commit/f1d7ae17507a9131ee5f7599dd045a6ef4d40e08)
+from source. Install a C compiler, JPEG and zlib development libraries first.
+Use a separate environment. See the [dependency review](../../DESKTOP_RELEASE_VALIDATION.md#pillow-dependency-review)
+for the comparison and when to return to published wheels.
+
 The same prepared CAL-03 RGB bitmap, encoded with different JPEG settings.
 The comparison scripts perform **no printer communication or printing**. The
 quality-100 4:4:4 candidate was subsequently printed in the separately authorized
