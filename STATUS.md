@@ -90,6 +90,23 @@ candidate-channel update check for installed
 `up_to_date`, so development builds are distinct from RC1. The published
 release and its documented install file names remain `v0.1.0rc1`.
 
+On 2026-12-26 UTC, [PR #11](https://github.com/qayshp/zink-probe/pull/11)
+review found both Surface workers still on RC1 without the new helper. The
+tray-only build at `486cb2e` ran as one RC2 process in the signed-in session.
+Windows indexed **Zink Probe** in Start. In a separate SSH session the link
+launched the verified executable and a second launch exited without a duplicate.
+The [tray test](native/Test-SelectTray.ps1) built the menu, matched both tasks
+and checked GitHub via the RC1 worker, returning `installed_newer` against RC1.
+Queue ports, drivers, configuration hashes, listener PIDs, bridge tasks and
+default printer matched before and after. No print, sign-in cycle, manual
+menu click or scheduled update run was tested. This was a local tray build,
+not a published RC2 bundle.
+
+Mac ARM64 review of `bb234dd` passed native capture for both layouts and
+both cancellation cases without Bluetooth. At `4fecad9`, the Python 3.14
+suite passed 787 tests with three OS-specific skips. Regression cases include
+a stalled PPD query and an installed wheel under another project's directory.
+
 ## Reproducible evidence without paper
 
 | Date | Method, revision and coverage |
