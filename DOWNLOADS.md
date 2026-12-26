@@ -3,13 +3,12 @@
 Use the [first-print guide](FIRST_PRINT.md) to choose a platform and start
 with a preview or capture. Published release candidates and stable releases
 appear on the [Releases page](https://github.com/qayshp/zink-probe/releases).
-The first published candidate is [v0.1.0rc1](https://github.com/qayshp/zink-probe/releases/tag/v0.1.0rc1).
-Its [clean-install validation](DESKTOP_RELEASE_VALIDATION.md) records what was
-exercised on macOS, Surface and ColorBerry. GitHub Actions also carries temporary
+The examples use **v0.1.0rc2**. Choose assets from a single release.
+See [validation records](https://github.com/qayshp/zink-probe/blob/main/DESKTOP_RELEASE_VALIDATION.md)
+for each version’s test scope. GitHub Actions also carries temporary
 development builds. The desktop setup ZIP includes only selected guides
 and helpers. For references to source, examples or reports outside that ZIP,
-open the [RC1 source tree](https://github.com/qayshp/zink-probe/tree/v0.1.0rc1)
-or the matching manifest commit. A packaged guide can predate the results of
+open the source tree at the commit in `desktop-release.json`. A packaged guide can predate the results of
 testing that package. Check [source and release differences](https://github.com/qayshp/zink-probe/blob/main/STATUS.md).
 
 ## Choose your files
@@ -41,7 +40,7 @@ For the Windows tray and windowless bridge, choose a Windows setup bundle
 that contains `Install-SelectTray.ps1` and `Update-SelectBridgeWindow.ps1`.
 For on-demand Mac or Linux capture queues, use setup scripts from the same
 commit as a bridge that reports `socket-activation-v1` for `--supports-on-demand`.
-These features were added after `v0.1.0rc1`.
+Both features are included in RC2.
 
 ## Check before installing
 
@@ -66,7 +65,7 @@ you downloaded.
 
 ```sh
 python3 -m venv .venv
-.venv/bin/python -m pip install './zink_probe-0.1.0rc1-py3-none-any.whl[images]'
+.venv/bin/python -m pip install './zink_probe-0.1.0rc2-py3-none-any.whl[images]'
 .venv/bin/python native/desktop_preflight.py --installed
 ```
 
@@ -84,7 +83,7 @@ checks. The CLI can install updates within a standalone environment. Queue
 updates stage the matching native archive or Windows setup ZIP for manual
 installation while idle. On Windows, the tray menu shows the installed version,
 automatic-update state and a **Check for updates...** action. A candidate such
-as `v0.1.0rc1` requires the candidate channel. The [iPhone update procedure](ios/README.md#update-the-iphone-app) uses
+as `v0.1.0rc2` requires the candidate channel. The [iPhone update procedure](ios/README.md#update-the-iphone-app) uses
 Xcode. For Android, see the [official-app workflow and project scope](ANDROID_SHARING.md).
 
 ## Stage a version as a maintainer

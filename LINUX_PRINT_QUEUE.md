@@ -73,7 +73,7 @@ can restart after login or a reboot. [Downloads and setup checks](DOWNLOADS.md#c
 ZINK_BRIDGE="/absolute/path/to/extracted/zink-ipp"
 python3 --version
 python3 -m venv .venv
-.venv/bin/python -m pip install './zink_probe-0.1.0rc1-py3-none-any.whl[images]'
+.venv/bin/python -m pip install './zink_probe-0.1.0rc2-py3-none-any.whl[images]'
 .venv/bin/python native/desktop_preflight.py --installed --bridge "$ZINK_BRIDGE"
 systemctl --user show-environment >/dev/null
 lpstat -r

@@ -24,7 +24,7 @@ can use its Python environment for read-only checks.
 
 ```powershell
 python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install 'C:\path\to\zink_probe-0.1.0rc1-py3-none-any.whl'
+.\.venv\Scripts\python.exe -m pip install 'C:\path\to\zink_probe-0.1.0rc2-py3-none-any.whl'
 .\.venv\Scripts\zink.exe enroll --list
 .\.venv\Scripts\zink.exe enroll --address AA:BB:CC:DD:EE:FF --output select-printer.json
 .\.venv\Scripts\zink.exe status --profile select-printer.json

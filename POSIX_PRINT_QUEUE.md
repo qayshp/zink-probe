@@ -60,11 +60,10 @@ desktop setup ZIP or checkout and the Python image worker.
 
 ## Run a capture queue on demand
 
-Current source and matching native builds support `--on-demand` in both
+RC2 and matching native builds support `--on-demand` in both
 installers. Check the binary with `"$ZINK_BRIDGE" --supports-on-demand`.
 A compatible bridge prints `socket-activation-v1`. The published v0.1.0rc1
-binary predates this option. Install from the same source revision or
-matching CI artifacts to use it.
+binary predates this option. Use the RC2 bridge and setup archive together.
 
 The OS holds each registered queue's local listening socket. Opening a Print
 dialog that queries the printer, checking its capabilities, or submitting
@@ -88,7 +87,7 @@ logged in. On Linux it uses a systemd user timer.
 .venv/bin/python native/schedule_queue_updates.py run
 ```
 
-Use the candidate channel to find `v0.1.0rc1`. If you omit
+Use the candidate channel to find `v0.1.0rc2`. If you omit
 `--channel candidate`, the scheduler uses the stable channel. Pass
 `--installed-version` if you know the version of the installed bridge.
 The schedule checks daily. The optional `run` checks once immediately.

@@ -51,14 +51,13 @@ builds, `-NativeDirectory` and `-Wheel` can point to matching unpackaged files.
 
 Setup creates **HP Sprocket Select (capture)** using **Microsoft IPP Class
 Driver**. The queue listens on `127.0.0.1:8631` through the bridge's per-user
-logon task. You can close the PowerShell setup window. Current development
-builds provide one notification-area icon for all installed queues. The
+logon task. You can close the PowerShell setup window. RC2 provides one notification-area icon for all installed queues. The
 published `v0.1.0rc1` bundle still uses console windows.
 
 If PowerShell refuses to load the installer, run `Get-ExecutionPolicy` and
 `Get-ExecutionPolicy -List` in that session. An effective policy of
 `Restricted` blocks script files, including `-Preflight` and `-PlanOnly`.
-The RC1 and development setup scripts are unsigned. If your policy blocks it, you can still
+The RC1 and RC2 setup scripts are unsigned. If your policy blocks it, you can still
 prepare photos and run simulated jobs with the standalone CLI. Use your
 organization's approved installation process for queue setup.
 [Standalone CLI setup](WINDOWS_ADAPTER.md#installation-and-read-only-use) · [Microsoft PowerShell execution policies](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_execution_policies)
@@ -192,7 +191,7 @@ uses the proven IPP queues. [Microsoft virtual printer design guide](https://lea
 
 ### Upgrade existing console-window queues
 
-Use a development **zink-windows-setup-x64** bundle that includes
+Use the RC2 **zink-windows-setup-x64.zip** bundle that includes
 `Update-SelectBridgeWindow.ps1`. Open PowerShell under the Windows account
 that installed the queues. Add the shared tray and Start Menu shortcut, then
 inspect the bridge tasks.
@@ -489,7 +488,7 @@ spooler test is separate from that CI evidence.
 
 The [macOS and Linux builds](POSIX_PRINT_QUEUE.md) share the IPP frontend and
 Python worker. Both have capture-only CUPS installers and optional socket
-activation in development builds. See [macOS capture](MACOS_PRINT_QUEUE.md)
+activation in RC2. See [macOS capture](MACOS_PRINT_QUEUE.md)
 and [Linux capture](LINUX_PRINT_QUEUE.md) for OS-specific checks and remaining
 failure and recovery cases. Windows live acceptance does not establish live
 support through either CUPS queue.

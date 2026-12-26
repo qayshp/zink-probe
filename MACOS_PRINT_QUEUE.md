@@ -22,7 +22,7 @@ From a source checkout, replace the wheel installation line with
 
 ```sh
 python3 -m venv .venv
-.venv/bin/python -m pip install './zink_probe-0.1.0rc1-py3-none-any.whl[images]'
+.venv/bin/python -m pip install './zink_probe-0.1.0rc2-py3-none-any.whl[images]'
 ZINK_BRIDGE="/absolute/path/to/extracted/zink-ipp"
 .venv/bin/python native/desktop_preflight.py --installed --bridge "$ZINK_BRIDGE"
 .venv/bin/python native/install_macos_capture.py plan --binary "$ZINK_BRIDGE"

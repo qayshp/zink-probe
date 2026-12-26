@@ -24,7 +24,7 @@ socket constants.
 python3 --version
 python3 -c 'import socket; raise SystemExit(0 if all(hasattr(socket, name) for name in ("AF_BLUETOOTH", "BTPROTO_RFCOMM")) else "This Python lacks Linux RFCOMM socket support")'
 python3 -m venv .venv
-.venv/bin/python -m pip install './zink_probe-0.1.0rc1-py3-none-any.whl[linux]'
+.venv/bin/python -m pip install './zink_probe-0.1.0rc2-py3-none-any.whl[linux]'
 ```
 
 Run the install command beside the downloaded wheel and use its actual

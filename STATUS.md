@@ -8,17 +8,16 @@ before relying on this snapshot. See the [roadmap](DRIVER_ROADMAP.md) for outsta
 
 ## Which version do I have?
 
-- The only published desktop release at review was the **prerelease**
+- The first desktop **prerelease** was
   [v0.1.0rc1](https://github.com/qayshp/zink-probe/releases/tag/v0.1.0rc1)
   at `63f7ba2`, 2026-12-01. [Clean-install results](DESKTOP_RELEASE_VALIDATION.md)
   cover paperless use. Automatic updates are [opt-in](UNIFIED_CLI.md#desktop-updates).
   Standalone CLI updates can install. Queue updates only stage downloads.
 - Development code through `390adf5` adds a Windows tray with windowless
   listeners and optional socket activation for Mac/Linux capture queues.
-  [Changes since RC1](https://github.com/qayshp/zink-probe/compare/v0.1.0rc1...f12f2d8)
-  are now built as package version `0.1.0rc2` in
-  [package metadata](pyproject.toml), while the published release remains
-  `v0.1.0rc1`.
+  RC2 adds a Start Menu shortcut and backward-compatible update checks.
+  See [desktop validation](DESKTOP_RELEASE_VALIDATION.md) and the
+  [release list](https://github.com/qayshp/zink-probe/releases) for publication status.
   Use `python -m pip show zink-probe` in the active environment **and** the
   build's source SHA or release manifest. The older [diagnostic CLI](src/zink_probe/cli.py)
   uses the same version string.
@@ -87,8 +86,7 @@ wheel. A test checks that `__version__` matches `pyproject.toml`, and the
 [diagnostic CLI](src/zink_probe/cli.py) uses the same string. A live
 candidate-channel update check for installed
 `0.1.0rc2` reported `installed_newer` against published `v0.1.0rc1` instead of
-`up_to_date`, so development builds are distinct from RC1. The published
-release and its documented install file names remain `v0.1.0rc1`.
+`up_to_date`, so development builds are distinct from RC1. At that time the only published release was `v0.1.0rc1`.
 
 On 2026-12-26 UTC, [PR #11](https://github.com/qayshp/zink-probe/pull/11)
 review found both Surface workers still on RC1 without the new helper. The

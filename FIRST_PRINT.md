@@ -22,9 +22,9 @@ Already installed an early Windows build? Check the
 [existing task and mode](WINDOWS_PRINT_QUEUE.md#upgrade-existing-console-window-queues)
 before following new capture setup instructions.
 
-The desktop development build adds a [single Windows tray icon](WINDOWS_PRINT_QUEUE.md#using-the-tray-icon)
+Desktop RC2 adds a [single Windows tray icon](WINDOWS_PRINT_QUEUE.md#using-the-tray-icon)
 and [optional on-demand capture queues for macOS and Linux](POSIX_PRINT_QUEUE.md#run-a-capture-queue-on-demand).
-Use a current Native IPP queue build for those features. RC1 predates them.
+Use matching RC2 setup files and native binaries. RC1 predates these features.
 
 ## Get the desktop build
 
@@ -38,8 +38,7 @@ From the source checkout or staged setup archive, run
 `python3 native/desktop_preflight.py` (Windows `py -3 native/desktop_preflight.py`)
 before installing. See [Downloads and setup checks](DOWNLOADS.md).
 
-Start with the [published `v0.1.0rc1` release](https://github.com/qayshp/zink-probe/releases/tag/v0.1.0rc1)
-or a newer version from [GitHub Releases](https://github.com/qayshp/zink-probe/releases).
+Choose `v0.1.0rc2` or newer from [GitHub Releases](https://github.com/qayshp/zink-probe/releases).
 For a command-line install download the portable wheel. The Windows queue
 setup ZIP includes its own wheel. For macOS/Linux queues get the matching
 bridge, setup bundle and wheel. The [download guide](DOWNLOADS.md#choose-your-files)
@@ -55,7 +54,7 @@ actual name if the version differs from the examples.
 python3 --version
 python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install "./zink_probe-0.1.0rc1-py3-none-any.whl[images,macos]"
+python -m pip install "./zink_probe-0.1.0rc2-py3-none-any.whl[images,macos]"
 zink --help
 ```
 
@@ -65,7 +64,7 @@ zink --help
 python3 --version
 python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install "./zink_probe-0.1.0rc1-py3-none-any.whl[images,linux]"
+python -m pip install "./zink_probe-0.1.0rc2-py3-none-any.whl[images,linux]"
 zink --help
 ```
 
@@ -78,7 +77,7 @@ existing pairing. See [Linux requirements](LINUX_ADAPTER.md).
 ```powershell
 py -3 --version
 py -3 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install ".\zink_probe-0.1.0rc1-py3-none-any.whl[images]"
+.\.venv\Scripts\python.exe -m pip install ".\zink_probe-0.1.0rc2-py3-none-any.whl[images]"
 .\.venv\Scripts\zink.exe --help
 ```
 
