@@ -1,6 +1,6 @@
 # Select project status
 
-**Reviewed 2026-12-13 against [main at f12f2d8](https://github.com/qayshp/zink-probe/tree/f12f2d8).**
+**Baseline reviewed 2026-12-13 against [main at f12f2d8](https://github.com/qayshp/zink-probe/tree/f12f2d8).**
 Upstream had only `main` and no open pull requests at review. [Refresh the checkout](CONTRIBUTING.md#locate-the-baseline)
 and check [current issues](https://github.com/qayshp/zink-probe/issues),
 [builds](https://github.com/qayshp/zink-probe/actions) and [releases](https://github.com/qayshp/zink-probe/releases)
@@ -8,6 +8,11 @@ before relying on this snapshot. See the [roadmap](DRIVER_ROADMAP.md) for outsta
 
 ## Which version do I have?
 
+- [**Desktop RC2**](https://github.com/qayshp/zink-probe/releases/tag/v0.1.0rc2)
+  is a published prerelease (2026-12-26 UTC, `d2d5c1b`).
+  [RC2 validation](DESKTOP_RELEASE_VALIDATION.md#rc2-validation) covers the
+  public downloads, RC1 upgrade, Mac and Surface loopback captures, Debian CI
+  and outstanding Swift scan limitation. No existing queues were upgraded.
 - The first desktop **prerelease** was
   [v0.1.0rc1](https://github.com/qayshp/zink-probe/releases/tag/v0.1.0rc1)
   at `63f7ba2`, 2026-12-01. [Clean-install results](DESKTOP_RELEASE_VALIDATION.md)

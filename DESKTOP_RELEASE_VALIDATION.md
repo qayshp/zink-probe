@@ -1,5 +1,47 @@
 # Desktop release candidate validation
 
+## RC2 validation
+
+[Desktop RC2](https://github.com/qayshp/zink-probe/releases/tag/v0.1.0rc2)
+was published as a prerelease on 2026-12-26 UTC at `d2d5c1b30462be134ca8c259f2994d13e037c771`.
+The [portable](https://github.com/qayshp/zink-probe/actions/runs/51913874148)
+and [native](https://github.com/qayshp/zink-probe/actions/runs/51913873193)
+runs passed all twelve jobs before [staging](https://github.com/qayshp/zink-probe/actions/runs/51917280347).
+The macOS Python 3.14 job required two retries for runner capacity.
+The separate [code scan](https://github.com/qayshp/zink-probe/actions/runs/51913873256)
+passed five languages. GitHub canceled Swift before runner assignment and
+declined a retry of that managed workflow. Swift is outside the desktop assets
+and unchanged from the [successful scan at 9cb41b6](https://github.com/qayshp/zink-probe/actions/runs/51910543654).
+
+- **Integrity.** All nine payloads matched manifest sizes and SHA-256 sums.
+  Both wheels matched the source modules after line-ending normalization.
+  The setup ZIP matched 17 source files. The Windows bundle contained the
+  same runtime as the standalone archive. All five POSIX binaries matched
+  their build metadata and had executable permissions. All 11 public files,
+  including the manifest and checksums, downloaded byte-for-byte as staged.
+- **Apple Silicon Mac and ARM64 Surface.** Clean environments with Python
+  3.14.8 and 3.12.10 respectively used the portable and Windows-bundled
+  wheels. Each passed preparation, one simulated submission with matching
+  payload, and private loopback IPP capture in both layouts at Normal and
+  High quality. Both rejected two copies. The Mac passed both cancellation
+  cases and on-demand planning. Surface's installed queues, listener PIDs,
+  bridge tasks and default printer were unchanged. The separate disposable
+  [Windows CI install](https://github.com/qayshp/zink-probe/actions/runs/51913873193/job/160505156260)
+  exercised the spooler, shortcut, rollback and removal.
+- **Linux.** [Debian 12 ARM64 CI](https://github.com/qayshp/zink-probe/actions/runs/51913873193/job/160505155940)
+  saw the PPD on its second check (0.262 s). CUPS completed portrait and
+  landscape captures and canceled the two-page job. Native Ubuntu x64
+  and ARM64 tests passed. No RC2 run on ColorBerry.
+- **Public update path.** A disposable installation of the published RC1 CLI
+  discovered and installed RC2 on the candidate channel. The Mac query
+  selected the Apple Silicon archive. On Surface the manual release check
+  selected the Windows setup ZIP for RC1 and reported RC2 current.
+  No automatic schedule was changed.
+
+These checks used no paper or physical printer. The [remaining platform
+checks](#remaining-checks) still apply. GitHub marked both research alerts
+fixed without dismissal. The desktop dependency boundary is described below.
+
 ## Pillow dependency review
 
 On 2026-12-26 both Dependabot alerts covered the same

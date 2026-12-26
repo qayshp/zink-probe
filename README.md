@@ -15,7 +15,7 @@ that uses no paper. The Select is the only supported model.
 | Android | [Official app Share test and alternatives](ANDROID_SHARING.md). This project has no Android client. |
 | No printer | [Run a simulated job](CONTRIBUTING.md#paperless-baseline) with the included sample. |
 
-Desktop **RC2** includes the Windows tray and optional on-demand macOS/Linux
+[Desktop RC2](https://github.com/qayshp/zink-probe/releases/tag/v0.1.0rc2) includes the Windows tray and optional on-demand macOS/Linux
 capture services. Use matching assets from [GitHub Releases](https://github.com/qayshp/zink-probe/releases).
 Check the [version and platform evidence](STATUS.md) before choosing a build.
 
