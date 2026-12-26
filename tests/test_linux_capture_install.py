@@ -108,10 +108,25 @@ def test_wait_for_ppd_timeout_is_bounded(monkeypatch, fake_clock):
         raise subprocess.CalledProcessError(1, command)
 
     monkeypatch.setattr(installer.subprocess, "check_output", fake_check_output)
-    with pytest.raises(TimeoutError, match="within 1 seconds after 5 checks"):
+    with pytest.raises(TimeoutError, match="within 1 seconds after 4 checks"):
         installer.wait_for_ppd("Zink_CI_Capture", timeout=1.0, interval=0.25)
-    assert checks == 5
+    assert checks == 4
     assert fake_clock == [0.25, 0.25, 0.25, 0.25]
+
+
+def test_wait_for_ppd_bounds_hung_lpstat(monkeypatch, fake_clock):
+    limits = []
+
+    def hang(command, **kwargs):
+        limits.append(kwargs["timeout"])
+        if len(limits) == 1:
+            return ""
+        raise subprocess.TimeoutExpired(command, kwargs["timeout"])
+
+    monkeypatch.setattr(installer.subprocess, "check_output", hang)
+    with pytest.raises(TimeoutError, match="within 1 seconds after 2 checks"):
+        installer.wait_for_ppd("Zink_CI_Capture", timeout=1.0, interval=0.25)
+    assert limits == [1.0, 0.75]
 
 
 def test_wait_for_ppd_stops_if_bridge_exits(monkeypatch):

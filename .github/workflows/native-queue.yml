@@ -40,6 +40,9 @@ jobs:
         env:
           HOMEBREW_NO_AUTO_UPDATE: '1'
           HOMEBREW_NO_INSTALL_CLEANUP: '1'
+          # Avoid rebuilding CMake from source on Intel when the runner
+          # already has all four native build dependencies.
+          HOMEBREW_NO_INSTALL_UPGRADE: '1'
         run: brew install pkgconf jpeg-turbo libpng openssl@3
       - name: Install Linux build dependencies
         if: runner.os == 'Linux'

@@ -6,10 +6,13 @@ from pathlib import Path
 
 
 def _read_version():
-    project = Path(__file__).resolve().parents[2] / "pyproject.toml"
-    if project.is_file():
+    source = Path(__file__).resolve().parent.parent
+    project = source.parent / "pyproject.toml"
+    if source.name == "src" and project.is_file():
         with project.open("rb") as file:
-            return tomllib.load(file)["project"]["version"]
+            metadata = tomllib.load(file).get("project", {})
+        if metadata.get("name") == "zink-probe":
+            return metadata["version"]
     try:
         return version("zink-probe")
     except PackageNotFoundError as error:

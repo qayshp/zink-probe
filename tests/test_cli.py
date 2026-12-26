@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 from test_protocol import FakeConnection
 
+import zink_probe
 from zink_probe import __version__, cli
 from zink_probe.protocol import ProtocolError
 
@@ -58,6 +59,14 @@ def test_package_version_matches_pyproject():
     with project.open("rb") as file:
         expected = tomllib.load(file)["project"]["version"]
     assert __version__ == expected
+
+
+def test_installed_version_ignores_unrelated_parent_project(tmp_path, monkeypatch):
+    (tmp_path / "pyproject.toml").write_text('[project]\nname="other"\nversion="9.9.9"')
+    module = tmp_path / "packages" / "zink_probe" / "__init__.py"
+    monkeypatch.setattr(zink_probe, "__file__", str(module))
+    monkeypatch.setattr(zink_probe, "version", lambda name: "1.2.3")
+    assert zink_probe._read_version() == "1.2.3"
 
 
 def test_full_two_transport_probe(monkeypatch):

@@ -65,14 +65,20 @@ def wait_for_ppd(queue, *, timeout=30.0, interval=0.25, process=None):
                 "Capture bridge exited during queue registration with exit code "
                 f"{process.returncode}"
             )
+        remaining = timeout - (time.monotonic() - started)
+        if remaining <= 0:
+            break
         attempts += 1
         try:
             listing = subprocess.check_output(
                 [lpstat, "-l", "-p", queue],
                 text=True,
                 stderr=subprocess.DEVNULL,
+                timeout=remaining,
                 env={**os.environ, "LC_ALL": "C"},
             )
+        except subprocess.TimeoutExpired:
+            break
         except (OSError, subprocess.CalledProcessError):
             listing = ""
         interface = next(
@@ -94,11 +100,12 @@ def wait_for_ppd(queue, *, timeout=30.0, interval=0.25, process=None):
                 "timeout_seconds": timeout,
             }
         if elapsed >= timeout:
-            raise TimeoutError(
-                f"CUPS did not load the PPD for {queue} within {timeout:g} "
-                f"seconds after {attempts} checks; inspect the CUPS error log"
-            )
+            break
         time.sleep(min(interval, timeout - elapsed))
+    raise TimeoutError(
+        f"CUPS did not load the PPD for {queue} within {timeout:g} "
+        f"seconds after {attempts} checks; inspect the CUPS error log"
+    )
 
 
 def unit_quote(value):
