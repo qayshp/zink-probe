@@ -235,11 +235,12 @@ Manual checks avoid registering a task.
 
 ```sh
 python -m zink_probe.unified_cli update auto enable --channel candidate
-python native/schedule_queue_updates.py enable --target cli
+python native/schedule_queue_updates.py enable --target cli --channel candidate
 python -m zink_probe.unified_cli update auto status
 ```
 
-Select `--channel stable` for stable releases only. Each desktop account can
+Use the same channel in both commands. The CLI's own policy determines which
+versions it installs. Select `--channel stable` for stable releases only. Each desktop account can
 set up one standalone CLI schedule. The scheduled task runs
 the same digest-verified installer at most once per day and skips when the
 environment is in use. Use a dedicated CLI environment. For a Print-dialog

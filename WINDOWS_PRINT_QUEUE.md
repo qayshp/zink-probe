@@ -444,7 +444,9 @@ registered loopback endpoint, worker version, idle spool and listener.
 It builds a separate runtime using the matching wheel and existing Pillow,
 verifies it, then changes only the task's **next** launch. The current
 listener continues to run. A normal sign-in activates the new worker and
-bridge. `next_launch` means the change was configured. `deferred` means at
+bridge. After an interrupted switch, a retry checks the registered runtime
+against the staged file hashes before accepting a matching worker version.
+`next_launch` means the change was configured. `deferred` means at
 least one layout needs another check. Inspect `capture_versions` for partial
 success. Use `Validate-CaptureQueue.ps1 -CheckOnly` with the corresponding
 layout and port after sign-in to check routing without submitting a page.

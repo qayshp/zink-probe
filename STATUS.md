@@ -142,6 +142,13 @@ used temporary Mac and Linux service templates on macOS, simulated service
 managers and CUPS responses, and real worker preparation. A repeated check
 kept the newly configured paths.
 
+The [Windows CI job at b6c0ee5](https://github.com/qayshp/zink-probe/actions/runs/52192135922/job/161394111279)
+passed on the same date. Its disposable capture installation used simulated
+older worker metadata, injected a task-switch failure, checked restoration,
+then restarted the upgraded task and captured again with its old receipts
+intact. This exercises Task Scheduler on a runner. A normal Surface sign-in
+and an upgrade between two distinct published Windows builds remain untested.
+
 The [offline release tests](tests/test_release_desktop.py) simulate GitHub
 draft and publication responses. The [update tests](tests/test_queue_upgrade.py)
 exercise partial progress, contention and failed verification. Check the

@@ -123,9 +123,10 @@ downloads before publishing. Keep the hidden `zink-desktop` comment in the
 notes. The [release helper](native/release_desktop.py) matches the draft to
 the run, checks all eleven asset sizes and GitHub SHA-256 digests, and verifies
 the final Git tag and published release. Existing assets are never replaced.
-For an interrupted upload rerun the failed job in the **same** draft run.
-A different commit, conflicting asset, moved tag or expired review artifact
-requires maintainer review. The bridge packages require the documented host
+If a file is missing after an interrupted upload, rerun the failed job in
+the **same** draft run. A partially uploaded asset (including a GitHub
+`starter` placeholder), mismatched file, different commit, moved tag or expired
+review artifact requires maintainer review. The bridge packages require the documented host
 runtimes and have no platform signing or notarization.
 
 Use `python -m pytest -q tests/test_release_desktop.py` to exercise the

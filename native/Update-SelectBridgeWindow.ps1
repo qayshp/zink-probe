@@ -152,6 +152,19 @@ try {
     }
     if ($upgrade) {
         if ($current.Subsystem -eq 2 -and (Get-WorkerVersion $current.Worker) -ceq $UpgradeVersion) {
+            # A retry can follow a task switch before the scheduler saved its
+            # progress. Worker metadata alone cannot identify the native build.
+            $staged = Resolve-SetupFiles $NativeDirectory $Wheel
+            $manifest = Join-Path $staged.Native 'SHA256.json'
+            $installedBin = Split-Path $current.Action.Execute -Parent
+            foreach ($entry in (Get-Content -LiteralPath $manifest -Raw | ConvertFrom-Json)) {
+                $installedFile = Join-Path $installedBin $entry.Path
+                if (!(Test-Path -LiteralPath $installedFile -PathType Leaf) -or
+                    ((Get-Item -LiteralPath $installedFile -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) -or
+                    (Get-FileHash -LiteralPath $installedFile -Algorithm SHA256).Hash -ne $entry.Hash) {
+                    throw 'Capture worker version matches but the registered bridge runtime differs from the download.'
+                }
+            }
             Write-Output 'ZINK_CURRENT'
             return
         }

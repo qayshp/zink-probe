@@ -113,6 +113,15 @@ function Test-CaptureUpgrade {
             throw 'Failed upgrade did not restore the previous capture task.'
         }
         if ((& $migrate @options) -cne 'ZINK_UPDATED') { throw 'Capture upgrade did not switch the next launch.' }
+        # The registered bridge has not started yet. Change its bytes without
+        # changing its PE subsystem or the matching worker version.
+        $pendingExe = (Get-ScheduledTask -TaskName $layout.task -TaskPath '\').Actions[0].Execute
+        if ($pendingExe -eq $installed.Execute) { throw 'Expected a new bridge path.' }
+        $pendingBytes = [IO.File]::ReadAllBytes($pendingExe)
+        try {
+            [IO.File]::AppendAllText($pendingExe, 'test')
+            Assert-UpgradeRefused $options '*registered bridge runtime differs*'
+        } finally { [IO.File]::WriteAllBytes($pendingExe, $pendingBytes) }
         if ((& $migrate @options) -cne 'ZINK_CURRENT') { throw 'Repeated update was not idempotent.' }
     } finally { [IO.File]::WriteAllBytes($metadata, $original) }
 
