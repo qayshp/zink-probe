@@ -111,8 +111,9 @@ and default. The report does not identify the exact binary digest.
 ## Keep the bridge current
 
 Use the optional per-user [automatic download schedule](POSIX_PRINT_QUEUE.md#stage-native-bridge-updates-automatically)
-to stage verified bridge archives. Apply the archive separately with the queue
-idle. To install standalone CLI updates automatically, use a separate virtual
+to stage verified bridge archives. The post-RC2 scheduler can also
+[prepare a capture upgrade for the next LaunchAgent load](POSIX_PRINT_QUEUE.md#apply-a-capture-upgrade-at-the-next-service-load).
+To install standalone CLI updates automatically, use a separate virtual
 environment. [Standalone CLI updates](UNIFIED_CLI.md#automatic-updates-for-a-standalone-cli)
 
 In rc1 testing, two temporary LaunchAgents ran the shipped update commands.

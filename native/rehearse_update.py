@@ -75,8 +75,30 @@ def rehearse(path):
             "Scripts/python.exe" if sys.platform == "win32" else "bin/python"
         )
         subprocess.run(
-            [python, "-m", "pip", "install", "--no-index", old_wheel], check=True
+            [python, "-m", "pip", "install", f"{old_wheel}[images]"], check=True
         )
+        # Exercise the same isolated, offline worker setup as both platform
+        # helpers. The first environment remains usable for the CLI upgrade.
+        replacement = root / "capture worker"
+        subprocess.run(
+            [
+                python,
+                "-I",
+                project / "native/schedule_queue_updates.py",
+                "prepare-worker",
+                "--destination",
+                replacement,
+                "--wheel",
+                path,
+                "--version",
+                path.name.split("-")[1],
+            ],
+            check=True,
+        )
+        if not (replacement / ".zink-updates/queue-worker").is_file():
+            raise ValueError("Replacement worker isn't reserved for queue use.")
+        if (env_dir / ".zink-updates/queue-worker").exists():
+            raise ValueError("Preparing a worker modified the old environment.")
         invocation = [python, Path(__file__).resolve(), path, "--install-fixture"]
         result = subprocess.run(invocation, check=True, capture_output=True, text=True)
         report = json.loads(result.stdout)

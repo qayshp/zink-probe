@@ -99,8 +99,14 @@ internal static class SelectTrayTests
               "JSON string unescape");
         var labels = SelectTray.UpdateStatusLabels("{\"channel\":\"candidate\"}",
             "{\"status\":\"downloaded\",\"latest_version\":\"0.2.0rc1\"}");
-        Check(labels.Length == 2 && labels[0] == "Automatic updates: on (candidate)" &&
+        Check(labels.Length == 2 && labels[0] == "Automatic updates: downloads only (candidate)" &&
               labels[1] == "Update 0.2.0rc1 ready to install", "Update status labels");
+        string capture = "{\"channel\":\"stable\", \"capture_versions\": {\"fill\":\"0.2.0\"}}";
+        labels = SelectTray.UpdateStatusLabels(capture, "{\"status\":\"next_launch\",\"latest_version\":\"0.2.0\"}");
+        Check(labels.Length == 2 && labels[0] == "Automatic updates: selected capture queues (stable)" &&
+              labels[1] == "Capture 0.2.0 set for next launch", "Capture upgrade status");
+        labels = SelectTray.UpdateStatusLabels(capture, "{\"status\":\"deferred\"}");
+        Check(labels.Length == 2 && labels[1].StartsWith("Capture update deferred"), "Deferred update status");
         labels = SelectTray.UpdateStatusLabels(null, null);
         Check(labels.Length == 1 && labels[0] == "Automatic updates: off", "Disabled update status");
         labels = SelectTray.UpdateStatusLabels("not json", null);

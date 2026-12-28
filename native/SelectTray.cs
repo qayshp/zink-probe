@@ -255,7 +255,11 @@ internal sealed class SelectTray : ApplicationContext
         var labels = new List<string>();
         string channel = JsonString(scheduleJson, "channel");
         if (channel == "stable" || channel == "candidate")
-            labels.Add("Automatic updates: on (" + channel + ")");
+        {
+            bool capture = Regex.IsMatch(scheduleJson, "\"capture_versions\"\\s*:\\s*\\{");
+            string mode = capture ? "selected capture queues" : "downloads only";
+            labels.Add("Automatic updates: " + mode + " (" + channel + ")");
+        }
         else if (!String.IsNullOrEmpty(scheduleJson))
             labels.Add("Automatic updates: configuration invalid");
         else
@@ -266,6 +270,10 @@ internal sealed class SelectTray : ApplicationContext
             string latest = JsonString(latestJson, "latest_version");
             if ((status == "downloaded" || status == "already_staged") && !String.IsNullOrEmpty(latest))
                 labels.Add("Update " + latest + " ready to install");
+            else if (status == "next_launch" && IsReleaseVersion(latest))
+                labels.Add("Capture " + latest + " set for next launch");
+            else if (status == "deferred")
+                labels.Add("Capture update deferred - check schedule status");
             else if (status == "up_to_date" || status == "installed_newer")
                 labels.Add("Last automatic check: up to date");
             else if (status == "no_release")

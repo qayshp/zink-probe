@@ -1,4 +1,4 @@
-"""Configure a per-user schedule for verified downloads or standalone CLI updates."""
+"""Schedule verified downloads, opt-in capture upgrades or standalone CLI updates."""
 
 import argparse
 import base64
@@ -7,6 +7,7 @@ import json
 import os
 import plistlib
 import re
+import runpy
 import stat
 import subprocess
 import sys
@@ -15,6 +16,83 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 _TASK = "org.zink-probe"
+_LAYOUTS = ("fill", "preserve-edges")
+
+
+def helpers():
+    # Only the locally opted-in installer supplies code to change a service.
+    common = ("schedule_queue_updates.py", "queue_upgrade.py")
+    if sys.platform == "win32":
+        return common + ("Update-SelectBridgeWindow.ps1", "Windows-QueueCommon.ps1")
+    return common + (
+        "install_linux_capture.py",
+        "install_macos_capture.py",
+        "upgrade_posix_capture.py",
+    )
+
+
+def copy_helpers(root):
+    base = root / "capture-upgrade"
+    base.mkdir(mode=0o700)
+    copied = {}
+    try:
+        for name in helpers():
+            data = Path(__file__).with_name(name).read_bytes()
+            with (base / name).open("xb") as dest:
+                copied[name] = hashlib.sha256(data).hexdigest()
+                dest.write(data)
+    except OSError:
+        for name in copied:
+            (base / name).unlink(missing_ok=True)
+        base.rmdir()
+        raise
+    return copied
+
+
+def remove_helpers(root, settings):
+    base = root / "capture-upgrade"
+    if "capture_versions" not in settings or not base.exists():
+        return
+    ensure_private(base)
+    for name in helpers():
+        file = base / name
+        if (
+            file.is_file()
+            and not file.is_symlink()
+            and hashlib.sha256(file.read_bytes()).hexdigest()
+            == settings["helpers"].get(name)
+        ):
+            file.unlink()
+    if not any(base.iterdir()):
+        base.rmdir()
+
+
+def upgrade_module(root, settings):
+    from zink_probe import updates
+
+    versions = settings["capture_versions"]
+    if (
+        not isinstance(versions, dict)
+        or not versions
+        or not set(versions) <= set(_LAYOUTS)
+        or any(not isinstance(v, str) for v in versions.values())
+        or settings["installed_version"] != min(versions.values(), key=updates._version)
+    ):
+        raise ValueError("Invalid capture upgrade configuration.")
+    base = root / "capture-upgrade"
+    ensure_private(base)
+    for name in helpers():
+        file = base / name
+        if (
+            not file.is_file()
+            or file.is_symlink()
+            or hashlib.sha256(file.read_bytes()).hexdigest()
+            != settings["helpers"].get(name)
+        ):
+            raise ValueError(
+                "Capture updater files changed. Inspect before re-enabling."
+            )
+    return runpy.run_path(str(base / "queue_upgrade.py"))
 
 
 def data_root(target):
@@ -261,6 +339,14 @@ def load_settings(root, target):
         and all(isinstance(argument, str) for argument in settings["command"])
         and settings.get("channel") in ("stable", "candidate")
         and "installed_version" in settings
+        and (
+            ("capture_versions" not in settings and "helpers" not in settings)
+            or (
+                target == "queue"
+                and isinstance(settings.get("helpers"), dict)
+                and isinstance(settings.get("capture_versions"), dict)
+            )
+        )
     ):
         raise ValueError(
             "The saved scheduler configuration is invalid for this target."
@@ -268,13 +354,22 @@ def load_settings(root, target):
     return settings
 
 
-def enable(root, target, channel, installed):
+def enable(root, target, channel, installed, layouts=()):
     from zink_probe import updates
 
     if sys.prefix == sys.base_prefix:
         raise ValueError("Use your zink-probe virtual environment to schedule updates.")
     if installed is not None:
         updates._version(installed)
+    if layouts and (
+        target != "queue"
+        or not installed
+        or not set(layouts) <= set(_LAYOUTS)
+        or len(set(layouts)) != len(layouts)
+    ):
+        raise ValueError(
+            "Automatic capture upgrades require a queue, unique layouts and --installed-version."
+        )
     ensure_private(root)
     config_path = root / "schedule.json"
     runner = root / "check.py"
@@ -302,6 +397,9 @@ def enable(root, target, channel, installed):
     fd = os.open(config_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as file:
+            if layouts:
+                settings["helpers"] = copy_helpers(root)
+                settings["capture_versions"] = dict.fromkeys(layouts, installed)
             json.dump(settings, file)
         if target == "queue":
             # Keep the helper even when the user removes the installer download.
@@ -314,16 +412,30 @@ def enable(root, target, channel, installed):
                 runner.unlink(missing_ok=True)
             raise
     except (OSError, ValueError, subprocess.SubprocessError):
+        remove_helpers(root, settings)
         config_path.unlink(missing_ok=True)
         raise
 
 
 def disable(root, target):
     settings = load_settings(root, target)
+    if "capture_versions" in settings:
+        from zink_probe.update_lock import environment_lock
+
+        with environment_lock(root, exclusive=True) as acquired:
+            if not acquired:
+                raise ValueError("A capture upgrade check is running. Try again later.")
+            _disable(root, target, settings)
+    else:
+        _disable(root, target, settings)
+
+
+def _disable(root, target, settings):
     configure_task(target, root, settings["command"], install=False)
     if target == "queue":
         (root / "check.py").unlink(missing_ok=True)
     (root / "schedule.json").unlink()
+    remove_helpers(root, settings)
 
 
 def stage(root, settings):
@@ -344,6 +456,12 @@ def stage(root, settings):
     ensure_private(versions)
     destination = versions / version
     ensure_private(destination)
+    return stage_asset(result, destination)
+
+
+def stage_asset(result, destination):
+    from zink_probe import updates
+
     archive = destination / result["asset_name"]
     if os.path.lexists(archive):
         if (
@@ -361,6 +479,23 @@ def stage(root, settings):
                 )
         return {**result, "status": "already_staged", "path": str(archive)}
     return updates.download_checked(result, destination)
+
+
+def check_queue(root):
+    settings = load_settings(root, "queue")
+    if "capture_versions" not in settings:
+        return stage(root, settings)
+    from zink_probe.update_lock import environment_lock
+
+    with environment_lock(root, exclusive=True) as acquired:
+        if not acquired:
+            return {"status": "busy"}
+        settings = load_settings(root, "queue")
+        upgrade = upgrade_module(root, settings)
+        result = stage(root, settings)
+        if result["status"] in ("already_staged", "downloaded"):
+            return upgrade["apply"](root, settings, result, stage_asset, write_result)
+        return result
 
 
 def reserve_worker():
@@ -385,7 +520,21 @@ def reserve_worker():
     marker.touch(mode=0o600)
 
 
+def prepare_worker():
+    # Called only from the platform helpers with the old worker interpreter.
+    parser = argparse.ArgumentParser(prog="schedule_queue_updates.py prepare-worker")
+    parser.add_argument("--destination", type=Path, required=True)
+    parser.add_argument("--wheel", type=Path, required=True)
+    parser.add_argument("--version", required=True)
+    args = parser.parse_args(sys.argv[2:])
+    upgrade = runpy.run_path(str(Path(__file__).with_name("queue_upgrade.py")))
+    upgrade["prepare_worker"](args.destination, args.wheel, args.version)
+
+
 def main():
+    if sys.argv[1:2] == ["prepare-worker"]:
+        prepare_worker()
+        return
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "action", choices=("enable", "disable", "status", "run", "reserve-worker")
@@ -393,7 +542,16 @@ def main():
     parser.add_argument("--target", default="queue", choices=("queue", "cli"))
     parser.add_argument("--channel", choices=("stable", "candidate"), default="stable")
     parser.add_argument("--installed-version")
+    parser.add_argument(
+        "--apply-capture",
+        choices=_LAYOUTS,
+        action="append",
+        default=[],
+        help="Opt a capture layout into next-launch upgrades. Repeat for both layouts.",
+    )
     args = parser.parse_args()
+    if args.apply_capture and (args.action != "enable" or args.target != "queue"):
+        parser.error("--apply-capture is only valid for enabling queue updates.")
     try:
         if args.action == "reserve-worker":
             reserve_worker()
@@ -407,7 +565,17 @@ def main():
         if args.action == "enable":
             if args.target == "cli" and args.installed_version is not None:
                 parser.error("--installed-version applies to queue archives only.")
-            enable(root, args.target, args.channel, args.installed_version)
+            enable(
+                root,
+                args.target,
+                args.channel,
+                args.installed_version,
+                args.apply_capture,
+            )
+            if args.apply_capture:
+                result["capture_versions"] = dict.fromkeys(
+                    args.apply_capture, args.installed_version
+                )
             result["enabled"] = True
         elif args.action == "disable":
             disable(root, args.target)
@@ -418,6 +586,8 @@ def main():
                 settings = load_settings(root, args.target)
                 result["channel"] = settings["channel"]
                 result["installed_version"] = settings["installed_version"]
+                if "capture_versions" in settings:
+                    result["capture_versions"] = settings["capture_versions"]
             latest = root / "latest.json"
             if latest.is_file():
                 result["last_queue_check"] = json.loads(
@@ -426,7 +596,7 @@ def main():
         elif (root / "schedule.json").is_file():
             ensure_private(root)
             try:
-                result = stage(root, load_settings(root, args.target))
+                result = check_queue(root)
             except (OSError, ValueError) as error:
                 result = {"status": "error", "message": str(error)}
             result["checked_at"] = datetime.now(timezone.utc).isoformat()

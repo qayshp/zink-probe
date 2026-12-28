@@ -138,21 +138,21 @@ see jobs in Windows, or **Printers & scanners** for settings.
 The menu shows the running tray **version** (for example `Version 0.1.0rc2`).
 A tray-only upgrade leaves queue workers at their existing versions. If the
 tray was already running, choose **Quit tray icon** and reopen **Zink Probe**
-from Start to load the new version. A second disabled line shows whether automatic queue updates
-are on and the saved channel. When a scheduled check has run, another line
-shows its result, such as `Update 0.2.0rc1 ready to install` or
-`Last automatic check: up to date`.
+from Start to load the new version. The update line shows the saved channel
+and whether the schedule is on. Newer builds distinguish downloads from
+[automatic upgrades for selected capture queues](#automatic-capture-upgrades).
+Another line reports the last check, including deferrals and changes configured
+for the next launch. This does not report the version of a running listener.
 
 **Check for updates...** calls the lightweight `zink_probe.update_check`
 helper in one installed queue's Python environment. With an RC1 worker the
-tray calls its existing `updates.check` function directly. Both run the same verified
-GitHub release check for the Windows setup bundle and does not submit a print
-job. The check uses the channel saved for automatic updates. Without a saved schedule, a prerelease build checks the candidate
+tray calls its existing `updates.check` function directly. Both check the Windows
+setup bundle on GitHub without submitting a print job. The check uses the
+channel saved for automatic updates. Without a saved schedule, a prerelease build checks the candidate
 channel and a stable build checks the stable channel. A message shows the
 installed version and whether a newer release is available. The check does
-not download or install anything. To stage an update automatically, enable
-the schedule below; to apply a staged setup, use that section during an idle
-window.
+not download or install anything. For automatic downloads, enable
+[the schedule below](#stage-windows-setup-updates-automatically).
 
 Setup adds a **Zink Probe** shortcut to the current account's Start Menu. It
 starts `zink-tray.exe` when the tray is not running. The tray executable is
@@ -411,9 +411,54 @@ reported data directory’s `staged/<version>` folder. `status` displays the
 saved `channel` and `installed_version` and the last result, and `run` checks
 immediately. The tray menu reads the same saved schedule and last result. Its
 **Check for updates...** action uses the installed tray version and saved
-channel. Apply staged setup through the normal installer during an idle
-maintenance window. When its ownership check passes, `disable` removes the
-update-only task and keeps the staged archives.
+channel. The default schedule only downloads packages. The installer will
+refuse to overwrite an existing queue. When its ownership check passes,
+`disable` removes the update-only task and keeps the staged archives.
+
+### Automatic capture upgrades
+
+With the **post-RC2** helper, opt in individually for current-user capture
+queues installed under the default root. Live queues, legacy shared workers
+and the shared tray are excluded. Use the **worker's** installed version
+from its Python environment, not the tray version. For example, run
+`& 'C:\path\to\venv\Scripts\python.exe' -I -m pip show zink-probe` using the
+first quoted argument of the capture task's action.
+
+From the new setup directory, with a separate installed CLI environment,
+the following example selects a Preserve edges capture worker at RC2. If a
+download schedule already exists, disable it before enabling the new one.
+
+```powershell
+.\.venv\Scripts\python.exe .\schedule_queue_updates.py enable --channel candidate --installed-version 0.1.0rc2 --apply-capture preserve-edges
+.\.venv\Scripts\python.exe .\schedule_queue_updates.py status
+```
+
+Add `--apply-capture fill` to include a Borderless capture worker at the same
+version. A legacy **live** task named `ZinkProbe-Select` is still live even
+on port 8631. The upgrade helper rejects it. Keep the existing PowerShell
+policy and user privileges. If local policy or task permissions block the
+update, inspect `last_queue_check` in the status report.
+
+On a newer release the helper checks the task owner, capture settings,
+registered loopback endpoint, worker version, idle spool and listener.
+It builds a separate runtime using the matching wheel and existing Pillow,
+verifies it, then changes only the task's **next** launch. The current
+listener continues to run. A normal sign-in activates the new worker and
+bridge. `next_launch` means the change was configured. `deferred` means at
+least one layout needs another check. Inspect `capture_versions` for partial
+success. Use `Validate-CaptureQueue.ps1 -CheckOnly` with the corresponding
+layout and port after sign-in to check routing without submitting a page.
+
+If the task switch fails, the helper attempts to restore its prior action
+when the task still matches the attempted update. It keeps the previous
+runtime and records the previous action in the new runtime's
+`previous-action.json`. A failure at the next sign-in requires inspection.
+Disable the update schedule and compare the registered action and saved
+configuration hash to that record before restoring the old action in Task
+Scheduler. Keep the jobs, configuration, and both runtime directories.
+Disabling updates does not undo a configured task change.
+
+### Earlier Windows update checks
 
 **RC1 results on Surface.** A direct queue update check downloaded the
 published Windows setup ZIP, and a repeat verified the staged copy and

@@ -52,6 +52,91 @@ function Assert-Unregistered {
     $currentPrinters = @(Get-Printer | ForEach-Object Name | Sort-Object)
     if (($otherPrinters -join "`n") -ne ($currentPrinters -join "`n")) { throw 'Setup changed an unrelated Windows queue.' }
 }
+
+function Assert-UpgradeRefused([hashtable]$Options, [string]$Reason) {
+    try {
+        & $migrate @Options
+        throw 'The capture update unexpectedly succeeded.'
+    } catch {
+        if ($_.Exception.Message -notlike $Reason) { throw }
+    }
+}
+
+function Test-CaptureUpgrade {
+    $registered = Get-ScheduledTask -TaskName $layout.task -TaskPath '\'
+    $installed = $registered.Actions[0]
+    $listener = Get-ZinkListener $layout $installed.Execute
+    $configPath = Join-Path $layout.data 'config.json'
+    $configHash = (Get-FileHash -LiteralPath $configPath).Hash
+    $package = Resolve-SetupFiles (Join-Path $SetupDirectory 'runtime') (Get-ChildItem (Join-Path $SetupDirectory 'wheel\*.whl')).FullName
+    $version = (Split-Path $package.Wheel -Leaf).Split('-')[1]
+    $options = @{
+        Root=$root; TaskName=$layout.task; ExpectedVersion='0.0.0'; UpgradeVersion=$version
+        Wheel=$package.Wheel; NativeDirectory=$package.Native
+    }
+    # Simulate the legacy task whose name looks like a capture but whose
+    # command line points into live data. No live queue is registered.
+    $liveFixture = @{
+        Principal=$registered.Principal
+        Actions=@(@{Arguments=$installed.Arguments.Replace('\capture\', '\live\')})
+    }
+    function Get-ScheduledTask { $liveFixture }
+    try { Assert-UpgradeRefused $options '*Only capture queues*' }
+    finally { Remove-Item Function:\Get-ScheduledTask }
+
+    # Only this disposable worker reports an older release. Preserve the
+    # installed package and use the exact, unmodified candidate wheel.
+    $oldRuntime = Split-Path (Split-Path $installed.Execute -Parent) -Parent
+    $metadata = Join-Path $oldRuntime "venv\Lib\site-packages\zink_probe-$version.dist-info\METADATA"
+    $original = [IO.File]::ReadAllBytes($metadata)
+    try {
+        $older = [Text.Encoding]::UTF8.GetString($original).Replace("Version: $version", 'Version: 0.0.0')
+        [IO.File]::WriteAllText($metadata, $older, (New-Object Text.UTF8Encoding($false)))
+        $wrong = $options.Clone()
+        $wrong.ExpectedVersion = '0.0.0rc1'
+        Assert-UpgradeRefused $wrong '*does not match the scheduled installed version*'
+        $pending = Join-Path $layout.data 'incoming\pending.rgb'
+        New-Item -ItemType File -Path $pending | Out-Null
+        try { Assert-UpgradeRefused $options '*unresolved capture raster*' }
+        finally { Remove-Item -LiteralPath $pending }
+
+        # Inject a failure after Task Scheduler accepted the new action.
+        # The second call restoring the original must succeed.
+        function Set-ScheduledTask($TaskName, $TaskPath, $Action) {
+            ScheduledTasks\Set-ScheduledTask -TaskName $TaskName -TaskPath $TaskPath -Action $Action
+            if ($Action.Execute -ne $installed.Execute) { throw 'Injected task switch failure' }
+        }
+        try { Assert-UpgradeRefused $options '*Injected task switch failure*' }
+        finally { Remove-Item Function:\Set-ScheduledTask }
+        $restored = (Get-ScheduledTask -TaskName $layout.task -TaskPath '\').Actions[0]
+        if ($restored.Execute -ne $installed.Execute -or $restored.Arguments -cne $installed.Arguments) {
+            throw 'Failed upgrade did not restore the previous capture task.'
+        }
+        if ((& $migrate @options) -cne 'ZINK_UPDATED') { throw 'Capture upgrade did not switch the next launch.' }
+        if ((& $migrate @options) -cne 'ZINK_CURRENT') { throw 'Repeated update was not idempotent.' }
+    } finally { [IO.File]::WriteAllBytes($metadata, $original) }
+
+    $next = (Get-ScheduledTask -TaskName $layout.task -TaskPath '\').Actions[0]
+    $nextRuntime = Split-Path (Split-Path $next.Execute -Parent) -Parent
+    $record = Get-Content -LiteralPath (Join-Path $nextRuntime 'previous-action.json') -Raw | ConvertFrom-Json
+    if ($next.Execute -eq $installed.Execute -or $record.PreviousAction.Execute -ne $installed.Execute -or
+        $record.PreviousAction.Arguments -cne $installed.Arguments -or $record.NextExecute -ne $next.Execute -or
+        $record.ConfigSHA256 -ne $configHash -or (Get-FileHash -LiteralPath $configPath).Hash -ne $configHash -or
+        !$listener -or (Get-ZinkListener $layout $installed.Execute).ProcessId -ne $listener.ProcessId) {
+        throw 'Unexpected runtime, rollback record, configuration or listener change.'
+    }
+    # Only this disposable CI test restarts the listener and submits a capture.
+    Stop-ScheduledTask -TaskName $layout.task -TaskPath '\'
+    for ($i=0; $i -lt 30 -and (Get-ZinkListener $layout $installed.Execute); $i++) { Start-Sleep -Milliseconds 500 }
+    Start-ScheduledTask -TaskName $layout.task -TaskPath '\'
+    for ($i=0; $i -lt 30 -and !(Get-ZinkListener $layout $next.Execute); $i++) { Start-Sleep -Milliseconds 500 }
+    if (!(Get-ZinkListener $layout $next.Execute)) { throw 'The upgraded capture bridge did not start.' }
+    & $validator @argsCommon
+    if (@(Get-ZinkCaptureReceipt $layout).Count -ne 3 -or (Get-FileHash -LiteralPath $receipt.Receipt).Hash -ne $receiptHash) {
+        throw 'Expected one more capture and the untouched original receipt after the upgrade.'
+    }
+}
+
 & $installer @argsCommon -Python $python -Preflight
 if (Test-Path -LiteralPath $root) { throw 'Preflight created an installation directory.' }
 Assert-Unregistered
@@ -213,6 +298,7 @@ if "zink_probe.unified_cli" in sys.modules:
     if (@(Get-ZinkCaptureReceipt $layout).Count -ne 2 -or (Get-FileHash -LiteralPath $receipt.Receipt).Hash -ne $receiptHash) {
         throw 'Expected two captures and the unchanged original receipt after restart.'
     }
+    Test-CaptureUpgrade
     $tray = Get-ScheduledTask -TaskPath '\' -TaskName $trayName
     if ($tray.Actions[0].Execute -notlike '*\zink-tray.exe') { throw 'The shared tray action is missing.' }
     if (!(Test-Path -LiteralPath $shortcutPath -PathType Leaf)) { throw 'The shared tray Start Menu shortcut is missing.' }
@@ -236,4 +322,4 @@ if "zink_probe.unified_cli" in sys.modules:
     if (Get-ScheduledTask -TaskName $layout.task -ErrorAction SilentlyContinue) { & $remover @argsCommon }
     if (Get-ScheduledTask -TaskName $fill.task -ErrorAction SilentlyContinue) { & $remover @fillArgs }
 }
-Write-Output 'Windows capture installation, rollback, retry, worker update check, tray shortcut, single-page receipt and safe removal passed.'
+Write-Output 'Windows capture installation, rollback, next-launch upgrade, worker update check, tray shortcut, capture receipts and safe removal passed.'

@@ -185,8 +185,9 @@ capture directory into a live configuration or replay its existing files.
 ## Keep the bridge current
 
 The optional [systemd user timer](POSIX_PRINT_QUEUE.md#stage-native-bridge-updates-automatically)
-can stage verified Linux bridge archives. Apply the staged bridge separately
-with the queue idle. To install standalone CLI updates automatically, use a
+can stage verified Linux bridge archives. The post-RC2 scheduler can also
+[prepare a capture upgrade for the next service load](POSIX_PRINT_QUEUE.md#apply-a-capture-upgrade-at-the-next-service-load).
+To install standalone CLI updates automatically, use a
 separate virtual environment. [Standalone CLI updates](UNIFIED_CLI.md#automatic-updates-for-a-standalone-cli)
 
 In rc1 testing, two temporary systemd user timers ran the shipped native and

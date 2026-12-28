@@ -1,30 +1,81 @@
 name: Stage desktop release
+run-name: Desktop ${{ inputs.mode }} ${{ inputs.tag }} from ${{ github.ref_name }}
 on:
   workflow_dispatch:
+    inputs:
+      mode:
+        description: Stage for inspection, create a draft, or publish a reviewed draft
+        type: choice
+        options: [stage, draft, publish]
+        default: stage
+        required: true
+      tag:
+        description: Exact vX.Y.ZrcN or vX.Y.Z from pyproject.toml (required for draft and publish)
+        type: string
+      draft_run:
+        description: Successful draft workflow run ID (publish only)
+        type: string
 permissions:
   actions: read
   contents: read
+concurrency:
+  group: desktop-release
+  cancel-in-progress: false
+
 jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      portable: ${{ steps.builds.outputs.portable }}
+      native: ${{ steps.builds.outputs.native }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Check version and find tested artifacts from this main commit
+        id: builds
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MODE: ${{ inputs.mode }}
+          TAG: ${{ inputs.tag }}
+          DRAFT_RUN: ${{ inputs.draft_run }}
+        run: python3 -m native.release_desktop plan
+
+  portable:
+    needs: plan
+    if: inputs.mode != 'publish' && !needs.plan.outputs.portable
+    uses: ./.github/workflows/ci.yml
+
+  native:
+    needs: plan
+    if: inputs.mode != 'publish' && !needs.plan.outputs.native
+    uses: ./.github/workflows/native-queue.yml
+
   stage:
+    needs: [plan, portable, native]
+    if: >-
+      !cancelled() && inputs.mode != 'publish' && needs.plan.result == 'success' &&
+      (needs.portable.result == 'success' || (needs.portable.result == 'skipped' && needs.plan.outputs.portable != '')) &&
+      (needs.native.result == 'success' || (needs.native.result == 'skipped' && needs.plan.outputs.native != ''))
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-      - name: Collect successful artifacts for this exact commit
+        with:
+          persist-credentials: false
+      - name: Assemble and verify tested artifacts for the exact commit
         env:
           GH_TOKEN: ${{ github.token }}
+          PORTABLE: ${{ needs.plan.outputs.portable || github.run_id }}
+          NATIVE: ${{ needs.plan.outputs.native || github.run_id }}
         run: |
-          portable=$(gh run list --workflow ci.yml --commit "$GITHUB_SHA" --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')
-          native=$(gh run list --workflow native-queue.yml --commit "$GITHUB_SHA" --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')
-          if [[ -z $portable || -z $native ]]; then
-            echo "Run Portable core and Native IPP queue successfully for $GITHUB_SHA before staging." >&2
-            exit 1
-          fi
-          gh run download "$portable" -n zink-probe-wheel-ubuntu-latest -D build-input/portable
-          gh run download "$native" -p 'zink-ipp-*' -p 'zink-windows-setup-x64' -D build-input/native
+          gh run download "$PORTABLE" -n zink-probe-wheel-ubuntu-latest -D build-input/portable
+          gh run download "$NATIVE" -p 'zink-ipp-*' -p 'zink-windows-setup-x64' -D build-input/native
           python3 native/stage_desktop.py build-input staged-assets \
-            --commit "$GITHUB_SHA" --portable-run "$portable" --native-run "$native"
-      - name: Upload staged release files for maintainer review
+            --commit "$GITHUB_SHA" --portable-run "$PORTABLE" --native-run "$NATIVE"
+          (cd staged-assets && sha256sum --check --strict SHA256SUMS)
+      - name: Upload verified release files for maintainer review
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: desktop-release-candidate
@@ -32,3 +83,26 @@ jobs:
           compression-level: 0
           if-no-files-found: error
           retention-days: 30
+
+  release:
+    needs: [plan, stage]
+    if: >-
+      !cancelled() && github.ref == 'refs/heads/main' && needs.plan.result == 'success' &&
+      ((inputs.mode == 'draft' && needs.stage.result == 'success') ||
+       (inputs.mode == 'publish' && needs.stage.result == 'skipped'))
+    permissions:
+      actions: read
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Verify staged files and create draft or promote without rebuilding
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MODE: ${{ inputs.mode }}
+          TAG: ${{ inputs.tag }}
+          DRAFT_RUN: ${{ inputs.draft_run }}
+        run: python3 -m native.release_desktop release

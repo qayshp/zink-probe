@@ -24,6 +24,11 @@ The older `zink-probe` command is for Mac diagnostics. The cross-platform
 If a real job may have been accepted, keep its saved plan and journal and
 [check the outcome](UNIFIED_CLI.md) before considering another print.
 
+**Updates on main.** The [post-RC2 scheduler](UNIFIED_CLI.md#next-launch-capture-upgrades)
+can prepare a new bridge and worker for selected capture queues. The running
+bridge stays in place. Live queues remain download-only. Maintainers can
+[stage, draft and publish](DOWNLOADS.md#stage-a-version-as-a-maintainer) from GitHub Actions.
+
 ## Continue development
 
 1. Read [current status](STATUS.md) for tested revisions, known limits and installed-state caveats.

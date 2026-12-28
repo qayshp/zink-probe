@@ -8,6 +8,12 @@ before relying on this snapshot. See the [roadmap](DRIVER_ROADMAP.md) for outsta
 
 ## Which version do I have?
 
+- **Development after RC2** uses `0.1.0rc3` for the new
+  [release workflow](DOWNLOADS.md#stage-a-version-as-a-maintainer) and
+  [opt-in capture updater](UNIFIED_CLI.md#next-launch-capture-upgrades).
+  Check GitHub Releases before treating a development version as published.
+  Existing schedules and installed listeners are unchanged by a source update.
+
 - [**Desktop RC2**](https://github.com/qayshp/zink-probe/releases/tag/v0.1.0rc2)
   is a published prerelease (2026-12-26 UTC, `d2d5c1b`).
   [RC2 validation](DESKTOP_RELEASE_VALIDATION.md#rc2-validation) covers the
@@ -17,7 +23,7 @@ before relying on this snapshot. See the [roadmap](DRIVER_ROADMAP.md) for outsta
   [v0.1.0rc1](https://github.com/qayshp/zink-probe/releases/tag/v0.1.0rc1)
   at `63f7ba2`, 2026-12-01. [Clean-install results](DESKTOP_RELEASE_VALIDATION.md)
   cover paperless use. Automatic updates are [opt-in](UNIFIED_CLI.md#desktop-updates).
-  Standalone CLI updates can install. Queue updates only stage downloads.
+  Standalone CLI updates can install. RC1 and RC2 queue schedules only stage downloads.
 - Development code through `390adf5` adds a Windows tray with windowless
   listeners and optional socket activation for Mac/Linux capture queues.
   RC2 adds a Start Menu shortcut and backward-compatible update checks.
@@ -123,3 +129,24 @@ For earlier evidence see [research by question](RESEARCH.md). Tests of captured
 files or simulated replies cannot establish hardware compatibility. A status
 response cannot validate image transfer. Keep operator observations separate
 from trace-backed conclusions.
+
+### Next-launch update and publication rehearsal
+
+On 2026-12-27 Pacific time, development version `0.1.0rc3` based on
+`7ab47d3` passed isolated tests on Apple Silicon. An independently built
+replacement worker used a temporary RC2 worker's Python and Pillow. With
+the public RC2 Mac bridge it captured both layouts at Normal and High,
+refused two copies and passed both cancellation checks. The old RC2 worker
+remained usable. Separate trials with the published RC1 and RC2 packages
+used temporary Mac and Linux service templates on macOS, simulated service
+managers and CUPS responses, and real worker preparation. A repeated check
+kept the newly configured paths.
+
+The [offline release tests](tests/test_release_desktop.py) simulate GitHub
+draft and publication responses. The [update tests](tests/test_queue_upgrade.py)
+exercise partial progress, contention and failed verification. Check the
+[Actions runs](https://github.com/qayshp/zink-probe/actions) for the build SHA.
+These tests did not update a user's services or authorize a public release.
+Next verify real session reloads and check a capture and recovery on disposable
+installs. Printer transport, live submission and durable job handling are
+unchanged. No sheet or physical device was used.

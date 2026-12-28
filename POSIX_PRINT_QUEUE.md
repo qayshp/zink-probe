@@ -76,10 +76,11 @@ locally. Existing installations keep their startup mode.
 
 ## Stage native bridge updates automatically
 
-Queue-package downloads are opt-in. From the source checkout or extracted
-desktop setup ZIP, use a virtual environment containing the current zink-probe
-wheel. On macOS the schedule runs as a per-user LaunchAgent while you are
-logged in. On Linux it uses a systemd user timer.
+Queue-package downloads are opt-in. The default schedule only downloads.
+From the source checkout or extracted desktop setup ZIP, use a separate,
+permanent virtual environment containing the current zink-probe wheel. On macOS
+the schedule runs as a per-user LaunchAgent while you are logged in. On Linux
+it uses a systemd user timer.
 
 ```sh
 .venv/bin/python native/schedule_queue_updates.py enable --target queue --channel candidate
@@ -105,6 +106,66 @@ To install standalone CLI updates automatically, follow the
 [CLI update instructions](UNIFIED_CLI.md#automatic-updates-for-a-standalone-cli)
 from a separate virtual environment. The queue installer reserves its own
 worker environment so the standalone updater cannot replace it.
+
+### Apply a capture upgrade at the next service load
+
+The RC3 scheduler adds an optional upgrade for installer-managed, **capture-only**
+queues in the default data and service directories. Existing schedules keep
+their behavior. To replace a download-only schedule, use its original helper
+to `disable` it first. Use the RC3 or newer setup scripts together. This example
+assumes matched RC2 bridge and worker versions in the Preserve edges queue.
+
+```sh
+.venv/bin/python native/schedule_queue_updates.py enable --target queue \
+  --installed-version 0.1.0rc2 --channel candidate --apply-capture preserve-edges
+.venv/bin/python native/schedule_queue_updates.py status
+```
+
+Substitute the actual installed worker version (use the queue interpreter's
+`-m pip show zink-probe`). Use `--apply-capture fill` for Borderless or
+specify both flags if both layouts start on the same release. The scheduler
+uses separate records for the two layouts. Keep the scheduler environment,
+original bridge and worker available.
+
+- The [service helper](native/upgrade_posix_capture.py) checks the exact
+  service template, socket settings, local CUPS endpoint, idle queue, empty
+  incoming directory, spool and completed capture receipts before switching.
+  It requires a reserved worker wheel installation in an account-owned
+  virtual environment without group or public write access. Custom
+  service paths, overrides, unresolved jobs or a changed configuration can
+  defer an upgrade. Inspect the `last_queue_check` report. Never clear a job
+  or receipt to force an update.
+- A verified bridge and matching wheel become a separate runtime under
+  `runtime/<version>-…` in the layout's capture data directory. Preparation
+  uses the existing worker's Python and copies its installed Pillow dependency
+  offline. The new interpreter, encoder and bridge must pass checks first.
+  The installer replaces only the service file, preserving port, activation
+  mode, queue registration, saved data and the previous runtime.
+- `next_launch` means the file is configured. A loaded supervisor may cache
+  the old definition across individual launches. The updater never stops a
+  process or reloads the supervisor. Let it take effect at the next full login
+  session (or reboot for a persistent user manager). Confirm the loaded paths
+  and make a paperless capture before relying on it. Activation and rollback
+  after a startup failure still need operator verification.
+
+**Inspect, roll back or remove.** Disable the upgrade schedule before manual
+maintenance. Wait for jobs to finish. Use the file matching your layout
+by substituting `fill` or `preserve-edges` for `LAYOUT`.
+
+| System | Service file | Inspect the running or loaded definition |
+| --- | --- | --- |
+| macOS | `~/Library/LaunchAgents/org.zink-probe.select.LAYOUT-capture.plist` | `launchctl print "gui/$(id -u)/org.zink-probe.select.LAYOUT-capture"` |
+| Linux | `~/.config/systemd/user/zink-select-LAYOUT-capture.service` | `systemctl --user show zink-select-LAYOUT-capture.service -p ExecStart` |
+
+The first two command paths in the file identify the bridge and worker.
+For [Mac removal](MACOS_PRINT_QUEUE.md#remove-the-queue-or-inspect-a-setup-problem),
+pass those paths as `--binary` and `--python` with the original layout, port
+and activation options. For rollback, verify the matching `previous-service`
+beside that bridge still points at your intact older installation with the
+same queue settings. Preserve a copy of the current service file, then replace
+it with that backup under your own account and start a fresh session. Leave
+socket units, job files and queue settings untouched. Verify the old paths
+and a capture before re-enabling a schedule with the restored version.
 
 ## Build in a private directory
 

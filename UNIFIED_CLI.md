@@ -194,8 +194,9 @@ download verifies the asset size and SHA-256 from GitHub before saving it.
 The destination must already exist. [GitHub release asset metadata](https://docs.github.com/en/rest/releases/assets)
 
 Desktop update schedules are opt-in and per user. The standalone CLI can
-install its own update. Print-dialog queues stage a verified package for
-manual installation while idle. Both use the same release channels.
+install its own update. Print-dialog queues download a verified package by
+default. Optional [next-launch upgrades](#next-launch-capture-upgrades) apply
+only to selected capture queues. Both use the same release channels.
 
 | Platform | Daily schedule | Package staged for the Print-dialog queue |
 | --- | --- | --- |
@@ -273,6 +274,45 @@ The updater selects the Debian 12 archive on matching Linux ARM64 hosts.
 It reports `no_release` when your channel has no published release.
 See [the version staging procedure](DOWNLOADS.md#stage-a-version-as-a-maintainer)
 for tag and asset names.
+
+### Next-launch capture upgrades
+
+This requires the post-RC2 setup scripts. Existing schedules remain download-only.
+Use the [Windows instructions](WINDOWS_PRINT_QUEUE.md#automatic-capture-upgrades)
+or [macOS/Linux instructions](POSIX_PRINT_QUEUE.md#apply-a-capture-upgrade-at-the-next-service-load)
+for prerequisites, paths, commands and rollback. Add `--apply-capture fill`
+or `--apply-capture preserve-edges` to **enable**, together with the actual
+`--installed-version` of that layout's worker. Specify both layouts only if
+their starting versions match. Never infer the mode from a name or port.
+A legacy Windows installation can have a live listener at 8631.
+
+The schedule saves the chosen layouts and a copy of the local maintenance
+helpers. It checks those copies before use. Use the new setup archive to
+disable and re-enable the schedule to refresh the helpers. Upgrading the
+standalone CLI alone leaves them unchanged. Daily checks and explicit
+`run` share the same installation policy. For a report without applying
+a pending upgrade, use `status`.
+
+| Result | What to expect |
+| --- | --- |
+| `downloaded` / `already_staged` | Archive available. Ordinary download-only schedules make no service changes. |
+| `next_launch` | The selected service definitions reference new runtimes. Existing processes may still use the old version until next login or a full service reload. |
+| `deferred` | Inspect the per-layout results. A busy or unrecognized installation keeps its current runtime. An independently successful layout keeps its new one. |
+| `busy` / `error` | Another check is running or a verification failed. Inspect the report before intervening. |
+
+`capture_versions` records the versions configured for the **next** launch,
+and `installed_version` tracks the oldest of those versions for release lookup.
+Even `up_to_date` does not confirm which process is running. A crash between
+switching a service and saving its version can be reconciled on the next
+check of that release. A different unexpected version requires inspection.
+
+The updater checks GitHub's release digests, builds a separate worker offline
+using the installed Pillow files, and tests image encoding before a switch.
+If the installed dependencies no longer meet the new wheel's requirements,
+use manual maintenance. No automatic Python or system dependency upgrades,
+tray replacement, service restart, live worker replacement or job retry occurs.
+Keep the previous runtime and recovery files. Disabling the schedule stops
+future checks and leaves any configured upgrade in place.
 
 ## Output and privacy
 

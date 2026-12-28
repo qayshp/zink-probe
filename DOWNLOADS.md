@@ -79,28 +79,54 @@ setup includes dependency DLLs and needs the Microsoft IPP Class Driver.
 ## Receive desktop updates
 
 Use the [desktop update guide](UNIFIED_CLI.md#desktop-updates) to opt in to daily
-checks. The CLI can install updates within a standalone environment. Queue
-updates stage the matching native archive or Windows setup ZIP for manual
-installation while idle. On Windows, the tray menu shows the installed version,
+checks. The CLI can install updates within a standalone environment. Queue schedules download
+verified packages by default. The post-RC2 helper can also
+[prepare updates for selected capture queues](UNIFIED_CLI.md#next-launch-capture-upgrades).
+Keep live queue installation manual. On Windows, the tray menu shows the installed version,
 automatic-update state and a **Check for updates...** action. A candidate such
 as `v0.1.0rc2` requires the candidate channel. The [iPhone update procedure](ios/README.md#update-the-iphone-app) uses
 Xcode. For Android, see the [official-app workflow and project scope](ANDROID_SHARING.md).
 
 ## Stage a version as a maintainer
 
-1. Confirm that **Portable core** and **Native IPP queue** succeeded on the
-   exact commit you want. Run either workflow manually on that ref if needed.
-2. Run [Stage desktop release](https://github.com/qayshp/zink-probe/actions/workflows/desktop-release.yml)
-   on the same ref. Download its `desktop-release-candidate` artifact.
-3. Check `desktop-release.json` and `SHA256SUMS`. The manifest identifies
-   the package version, commit, tested workflow runs, wheel dependencies,
-   platforms, file sizes and digests. Keep the raw asset filenames from
-   the artifact to satisfy the [updater contract](UNIFIED_CLI.md#desktop-updates).
+Use [Stage desktop release](https://github.com/qayshp/zink-probe/actions/workflows/desktop-release.yml)
+on `main`. Ordinary pushes build and test. Only a maintainer dispatch can
+create a draft or publish. Select a mode in Actions or use the GitHub CLI
+from this checkout.
 
-Staging produces release-ready files for review and expires after 30 days.
-Use tag `vX.Y.ZrcN` for a prerelease and `vX.Y.Z` for a stable release, at
-the commit in the manifest. Attach the raw wheel, platform packages, setup
-archive and manifest files. Mark a candidate as a prerelease so it appears
-only on the opt-in candidate update channel. Publication is an explicit
-maintainer action. The development bridge packages require the documented
-host runtimes and have no platform signing or notarization.
+| Mode | Inputs and outcome |
+| --- | --- |
+| `stage` (default) | No tag needed. The workflow produces an Actions review artifact and makes no release or tag. |
+| `draft` | Enter the exact tag for the version in `pyproject.toml`. One run builds, stages, generates notes and uploads all eleven files to a GitHub **draft**. |
+| `publish` | Enter that tag and the numeric `draft_run` ID from the reviewed run URL. The job rechecks the draft against the saved artifact and promotes those same bytes without rebuilding. |
+
+For a paperless rehearsal run
+
+```sh
+gh workflow run desktop-release.yml --ref main -f mode=stage
+```
+
+Both `stage` and `draft` reuse successful **Portable core** and **Native IPP
+queue** push runs from this repository's exact main commit when the required
+artifacts are still available. Missing builds run in parallel as needed.
+The [staging script](native/stage_desktop.py) checks both wheels against the
+source, the Windows setup against the runtime and scripts, and the five POSIX
+bridges against their architecture, executable permissions and build hashes.
+The `desktop-release-candidate` artifact retains the packages, `SHA256SUMS`
+and `desktop-release.json` for 30 days. The manifest includes the source SHA,
+build run IDs, dependencies, sizes and digests.
+
+For an authorized release, use an unused tag `vX.Y.ZrcN` for the opt-in
+candidate channel or `vX.Y.Z` for stable. Keep `main` at the reviewed commit
+between dispatches. Review the draft notes, test results, manifest and
+downloads before publishing. Keep the hidden `zink-desktop` comment in the
+notes. The [release helper](native/release_desktop.py) matches the draft to
+the run, checks all eleven asset sizes and GitHub SHA-256 digests, and verifies
+the final Git tag and published release. Existing assets are never replaced.
+For an interrupted upload rerun the failed job in the **same** draft run.
+A different commit, conflicting asset, moved tag or expired review artifact
+requires maintainer review. The bridge packages require the documented host
+runtimes and have no platform signing or notarization.
+
+Use `python -m pytest -q tests/test_release_desktop.py` to exercise the
+release gates with synthetic artifacts and simulated GitHub responses.
