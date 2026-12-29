@@ -31,11 +31,12 @@ bridge stays in place. Live queues remain download-only. Maintainers can
 
 ## Continue development
 
-1. Read [current status](STATUS.md) for tested revisions, known limits and installed-state caveats.
+1. Read the [current checkpoint](STATUS.md#resume-here) and [installed state](STATUS.md#installed-and-scheduled-state) before relying on a release or queue.
 2. Use [Contributing](CONTRIBUTING.md) to check your checkout, run tests and
    find the code for one task. [AGENTS.md](AGENTS.md) summarizes the project rules.
 3. Choose a [roadmap item](DRIVER_ROADMAP.md) and check the linked issue for updates.
-   Use the [research guide](RESEARCH.md) for protocol, calibration and firmware evidence.
+   Use the [research guide](RESEARCH.md) for protocol, calibration and firmware evidence,
+   including [offline checks and missing inputs](RESEARCH.md#offline-evidence-checks).
 
 ## Reference
 

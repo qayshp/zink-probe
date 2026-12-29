@@ -1,10 +1,32 @@
 # Select project status
 
-**Baseline reviewed 2026-12-13 against [main at f12f2d8](https://github.com/qayshp/zink-probe/tree/f12f2d8).**
-Upstream had only `main` and no open pull requests at review. [Refresh the checkout](CONTRIBUTING.md#locate-the-baseline)
-and check [current issues](https://github.com/qayshp/zink-probe/issues),
-[builds](https://github.com/qayshp/zink-probe/actions) and [releases](https://github.com/qayshp/zink-probe/releases)
-before relying on this snapshot. See the [roadmap](DRIVER_ROADMAP.md) for outstanding acceptance gates.
+## Resume here
+
+**2026-12-29 UTC.** Start on upstream `main`. [Refresh the checkout](CONTRIBUTING.md#locate-the-baseline)
+and compare with [4af13e2](https://github.com/qayshp/zink-probe/tree/4af13e2),
+the desktop implementation reviewed here. [PR #11](https://github.com/qayshp/zink-probe/pull/11)
+was merged. Its FreeBuff tip `9cb41b6` was five commits behind `4af13e2` and
+zero ahead at review. No other advertised branch, open PR, stash or additional local
+worktree held pending changes. The [offline evidence checks](RESEARCH.md#offline-evidence-checks)
+preserve methods that previously needed private working files.
+
+1. Run the [paperless baseline](CONTRIBUTING.md#paperless-baseline). Verify the
+   relevant [Actions jobs](https://github.com/qayshp/zink-probe/actions) at the
+   actual revision. Code, installed copies and [published downloads](https://github.com/qayshp/zink-probe/releases)
+   can differ.
+2. The desktop pause point is **before hosted staging of RC3**. The previous
+   local assembly used [portable](https://github.com/qayshp/zink-probe/actions/runs/52192135949)
+   and [native](https://github.com/qayshp/zink-probe/actions/runs/52192135922)
+   artifacts at `b6c0ee5`. All nine payload checksums matched. That run predates
+   the Windows retry correction. For the next rehearsal use
+   [stage mode](DOWNLOADS.md#stage-a-version-as-a-maintainer) on the chosen
+   main revision. Check the manifest SHA, build IDs, nine payloads and two
+   metadata files, then exercise a disposable capture upgrade and rollback.
+   Drafting, publication and changes to installed queues need separate approval.
+3. For a different task use the [roadmap](DRIVER_ROADMAP.md) and
+   [issue comments](https://github.com/qayshp/zink-probe/issues). In particular,
+   a successful capture does not establish live printing, and the iPhone
+   Bluetooth LE pilot still lacks a verified physical transfer.
 
 ## Which version do I have?
 
@@ -36,6 +58,37 @@ before relying on this snapshot. See the [roadmap](DRIVER_ROADMAP.md) for outsta
   Record scheme, source SHA and build number together. There is no published
   App Store build. Development access does not establish distribution approval.
 
+## Installed and scheduled state
+
+These are dated observations. Recheck the affected account before changing
+anything. The [historical details](#installation-and-build-history) give the
+evidence behind the Windows version split.
+
+| Host | Last evidence and what to verify |
+| --- | --- |
+| Surface | The 2026-12-03 migration retained two sign-in tasks. **Borderless at 8631 was live**, despite the legacy capture-style name. Preserve edges at 8632 was capture-only. On Dec 26 the workers were RC1, the windowless bridge migration was from `390adf5` and the shared tray was a local RC2-labelled build at `486cb2e`. The [RC2 trial](DESKTOP_RELEASE_VALIDATION.md#rc2-validation) left those queues intact. A full login and recurring update run remain unverified. |
+| Apple Silicon Mac | Temporary [system CUPS tests](DESKTOP_RELEASE_VALIDATION.md#rc1-validation) and separate [on-demand tests](MACOS_PRINT_QUEUE.md#on-demand-capture-verification) passed. On Dec 29 this account had no standard capture or updater LaunchAgent files or loaded labels, and no standard CLI or queue schedule files. This leaves other users, custom services and printer registration unverified. |
+| ColorBerry | [Oct 26 Debian 12 ARM64 record](examples/linux-print-queue/README.md) covers the registered Preserve edges capture queue, systemd user service and idle restart (implementation `d9af97a`). RC1 timers and the private CUPS trial were temporary. Last RC2 coverage used Debian CI. Installed revision, current queue and timers need a host check. |
+| iPhone | [Select Probe and BLE schemes](ios/README.md) use development signing. The [Dec 26 CI run](https://github.com/qayshp/zink-probe/actions/runs/51917410599) at `d2d5c1b` passed unsigned builds and the Pilot simulator test. The iOS tree was unchanged through `4af13e2`. Current phone build, provisioning and app distribution remain unverified. |
+
+The [schedule helper](native/schedule_queue_updates.py) registers opt-in
+checks per user. Windows uses a limited interactive daily task at 12:15
+with missed-start handling. macOS uses a 12:15 local LaunchAgent. Linux
+uses a persistent daily systemd timer with up to 15 minutes of random delay.
+No continuing updater was confirmed here. [Host inventory](CONTRIBUTING.md#inspect-an-installation)
+explains how to check. CLI installation and queue downloads have distinct
+policies. Capture upgrades need explicit opt-in. Live queues and the Windows
+tray still require manual upgrades.
+
+On GitHub the [portable workflow](.github/workflows/ci.yml) runs on pushes
+and pull requests. [Native](.github/workflows/native-queue.yml) and
+[iOS](.github/workflows/ios-probe.yml) use path filters, so a green push
+can omit either. All three also accept manual runs. The
+[release workflow](.github/workflows/desktop-release.yml) is manual on
+`main`. Only its draft and publish modes can write a release. Build artifacts
+expire after 14 days and the staging artifact after 30. CodeQL and Dependency
+Graph also run on GitHub. Keep durable evidence in the repository.
+
 ## What has worked?
 
 The physical record concerns one Select (model `0x48D3`, firmware `G1L1FA2105AR`).
@@ -50,6 +103,8 @@ report when the exact installed binary or source is unknown.
 | Linux | [Two read-only adapter connections](experiments/linux-adapter/README.md), 2026-10-24 (record `d1f40ac`). The following day's timeout remains unexplained. Debian 12 ARM64 (ColorBerry) had an [installed capture queue](LINUX_PRINT_QUEUE.md) on 2026-10-26 (record `c2e2e44`). RC1 used private CUPS. The older system queue could report a rejected job as successful. Neither a live Linux queue nor a physical Linux print has been validated. |
 | iPhone External Accessory | One operator-reported sheet via [Select Probe in Photos](ios/README.md#print-one-photo-from-photos). The submission path appeared in `053aed2` on 2026-10-28. Exact print date and running revision were not recorded. [Later identity binding](https://github.com/qayshp/zink-probe/issues/8) in `1bfa5b1` needs separate physical confirmation. |
 | iPhone Bluetooth LE | [Phone and Share diagnostics](ios/ble-tests/PHYSICAL_VALIDATION.md) passed 2026-11-18 (`9400d31`). [Pilot Build 4](ios/BLEOnlyProbe/README.md#physical-validation-without-paper) reached confirmation and cancellation on a known phone on 2026-11-20 (record `35343a6`). This predates rotation, UI changes and the [separate Pilot scheme](https://github.com/qayshp/zink-probe/issues/9) in `1bfa5b1`. Only the opt-in Pilot **main app** enables BLE submission. **No physical BLE upload or sheet is confirmed.** |
+
+## Installation and build history
 
 **Before touching existing queues**, verify the installed mode and destination.
 On 2026-12-03 the Surface [migration](WINDOWS_PRINT_QUEUE.md#upgrade-existing-console-window-queues)
@@ -120,6 +175,10 @@ a stalled PPD query and an installed wheel under another project's directory.
 
 | Date | Method, revision and coverage |
 | --- | --- |
+| 2026-12-29 UTC | Clean export of `e537f56`, macOS ARM64, Python 3.14.8, `images,dev`. Desktop preflight and Ruff passed. 878 pytest cases passed with five OS or optional binding skips. [Research suites](RESEARCH.md#reproduce-without-hardware-or-vendor-files) passed 26 firmware, 8 renderer, 17 calibration and 2 synthetic JPEG tests. The [simulated CLI path](CONTRIBUTING.md#paperless-baseline) matched the payload with one start and a completed journal. |
+| 2026-12-29 UTC | [Offline checks](RESEARCH.md#offline-evidence-checks) at `e537f56` reproduced the private CAL-02 trace's 217 requests and 118 acknowledged chunks (117,204 bytes), the two Oct 20 probes' 124 and 95 requests, and four granted writes in the archived Oct 21 settings test. The Oct 22 interrupted reconnect still reports failure even though its recorded requests are allowlisted. Windows receipts and iPhone export analysis used synthetic inputs. The existing six-export summary matched the archived report. No printer or phone used. |
+| 2026-12-29 UTC | Rechecked the public RC2 asset sizes and GitHub digests for all 11 files, all nine entries in `SHA256SUMS`, and the manifest commit against the tag. No installs. |
+| 2026-12-28 UTC | At `4af13e2` [CodeQL](https://github.com/qayshp/zink-probe/actions/runs/52192488293) passed. The [portable](https://github.com/qayshp/zink-probe/actions/runs/52192489192/attempts/1) and [native](https://github.com/qayshp/zink-probe/actions/runs/52192489178/attempts/1) matrices each passed five jobs. Host capacity canceled macOS Python 3.11 and ARM64 native capture before either started. Check each run's latest attempt for the Dec 29 retries. |
 | 2026-12-13 | Clean macOS ARM64 Python 3.14.8 environment, `f12f2d8` with `images,dev`. [Baseline](CONTRIBUTING.md#paperless-baseline) passed including prerequisites, lint, simulated JPEG match and one print start. 772 pytest cases passed, four optional OS/binding checks skipped. [Research tests](RESEARCH.md#reproduce-without-hardware-or-vendor-files) passed, 26 firmware, 8 renderer, 11 calibration. |
 | 2026-12-13 | At the same source, Swift 6.4.2 host tests passed for photo preparation, authorization, Python/Swift upload parity, the coordinator and [BLE transfer and interruption](ios/ble-submission-tests/README.md) with both the default and pilot gates. No simulator or physical trial in this review. |
 | 2026-12-03 | [Portable core](https://github.com/qayshp/zink-probe/actions/runs/47072098054) at `f12f2d8` passed on macOS, Linux and Windows with Python 3.11 and 3.14. |

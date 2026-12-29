@@ -11,7 +11,7 @@ checkout. From its root, inspect before changing anything.
 
 ```sh
 git status --short --branch
-git remote -v
+git remote
 git log -1 --format="%h %cs %s"
 git ls-remote --symref origin HEAD "refs/heads/*"
 ```
@@ -36,7 +36,7 @@ restricted, substitute `.\.venv\Scripts\python.exe` and
 ```sh
 python -m pip install ".[images,dev]"
 python native/desktop_preflight.py --installed
-python -m ruff check src tests
+python -m ruff check src tests native
 python -m pytest -q -rs
 ```
 
@@ -79,6 +79,34 @@ a local queue, and needs an isolated listener or disposable host.
 | File → Print | Local [PAPPL bridge](native/select-app.c) → [Python worker](src/zink_probe/ipp_worker.py) → capture or guarded submission. Start with `python -m pytest -q tests/test_ipp_worker.py`. For native builds follow [Windows](WINDOWS_PRINT_QUEUE.md) or [POSIX](POSIX_PRINT_QUEUE.md) and the [pinned CI inputs](.github/workflows/native-queue.yml). Hosted installer tests change queues. Use disposable systems. |
 | iPhone | [Select the target](ios/README.md#continue-development-without-a-phone) → [Swift coordinator](ios/PrintCore/README.md) → accessory or [BLE adapter](ios/BLE_SUBMISSION.md). Use macOS with Swift/Xcode for [offline BLE tests](ios/ble-submission-tests/README.md) and the [iOS CI recipe](.github/workflows/ios-probe.yml). No provisioning is needed for host logic. |
 | Protocol or calibration | Start with [research by question](RESEARCH.md) and its offline tests. Compare [diagnostic request policy](src/zink_probe/protocol.py) to [probe behavior](MACOS_PROBE.md). A nearby printer is unnecessary for fixture work. |
+| Archived evidence | [Offline checks](RESEARCH.md#offline-evidence-checks) identify the input and limitations of each audit. Use the synthetic tests in a clean checkout. Keep raw traces and photos private. |
+| Releases and updates | [Staging guide](DOWNLOADS.md#stage-a-version-as-a-maintainer) → [workflow](.github/workflows/desktop-release.yml) → [release gates](native/release_desktop.py). For [capture upgrades](UNIFIED_CLI.md#next-launch-capture-upgrades), start at [scheduler](native/schedule_queue_updates.py) and [handoff](native/queue_upgrade.py). Run `python -m pytest -q tests/test_release_desktop.py tests/test_queue_update_scheduler.py tests/test_queue_upgrade.py tests/test_upgrade_posix_capture.py`. No schedule or release is created. |
+
+## Inspect an installation
+
+With access to the affected account, inspect privately. Avoid posting task
+names with account IDs, log content or device identifiers. Inventory only,
+without starting a service or calling a printer.
+
+- Windows PowerShell: `Get-ScheduledTask -TaskPath '\' -TaskName 'ZinkProbe-*' | Get-ScheduledTaskInfo`.
+  Inspect the user, trigger, action, last result and next run in Task Scheduler.
+  Match each listener's PID and configured mode to the actual queue. A port
+  or task name alone can be misleading on [older installations](STATUS.md#installed-and-scheduled-state).
+- macOS: `launchctl list | grep -F org.zink-probe.` and compare loaded jobs
+  with the files in `~/Library/LaunchAgents/`. A saved plist can differ from a loaded job.
+- Linux: `systemctl --user list-units --all 'zink-select-*' 'org.zink-probe.*'`
+  and `systemctl --user list-timers --all 'org.zink-probe.*'`. Verify loaded
+  commands, socket activation and the last run in the user journal.
+
+For each queue worker use its own interpreter with
+`python -I -B -c "from importlib.metadata import version; print(version('zink-probe'))"`.
+Match the bridge and tray to their release hashes or build record separately.
+Use `python native/schedule_queue_updates.py status --target queue` and repeat
+with `--target cli` for saved schedule records. These do not query the OS.
+Check the standalone CLI environment's `.zink-updates/policy.json` separately.
+Compare loaded and [next-launch](UNIFIED_CLI.md#next-launch-capture-upgrades)
+paths and record version, channel, last successful check and any uncertainty.
+Do not use `run` to inspect a schedule. It can install an update.
 
 ## Guardrails for contributors
 
@@ -112,9 +140,29 @@ the focused tests. State what you ran, skipped or only inspected.
 
 ## Milestone review
 
-Compare upstream branches, open and recently closed issues/PRs, release manifests,
-CI job details and dated reports. Separate branch builds from installed copies.
-Walk the first-use instructions in a clean environment, verify relative links
-and commands, then ask a reader with just the checkout to reproduce a safe
-check and identify what remains blocked. Fix gaps in the owning guide and link
-to it from the entry points. Ordinary patches only need the affected sections.
+Use this at a handoff or major milestone. Ordinary patches need only the
+affected sections. The [review standard](https://gist.github.com/qayshp/0238dd40b2e951c3fa985c6e8af80c61/93c3e27cf8ace05f9883520d63aca439ef65f54a)
+informs the procedure below. A checkout is sufficient to follow it.
+
+1. Establish the [baseline](#locate-the-baseline). Inspect `git worktree list`,
+   `git branch -avv`, `git stash list`, `git status --short --ignored` and
+   `git log --oneline main..BRANCH` for each refreshed branch (replace
+   `BRANCH` with its ref). For divergent
+   tips use `git cherry -v main BRANCH` and read the actual diffs. Preserve
+   concurrent work. Inventory ignored paths privately with
+   `git ls-files --others --ignored --exclude-standard --directory`. Never
+   bulk-add logs. Recover useful methods with explicit inputs and synthetic tests.
+2. Reconcile code, open and recently closed issues/PRs, manifests, CI jobs
+   and dated reports. Note cancellations separately from failing assertions.
+   Check [installed versions and schedules](STATUS.md#installed-and-scheduled-state)
+   where authorized. Record last success, unknowns and how to verify them.
+3. Inspect the staged diff, commit authorship, release file lists, runtime and
+   CI logs, artifact uploads and integration destinations. Preserve intentional
+   attribution. Report surprises privately without quoting identifiers. Get
+   approval before changing access or history. Keep local paths, signing
+   material, journals, images and original vendor code out of public records.
+4. Follow a clean paperless path, verify relative links and distinguish
+   executed commands from inspected procedures. Ask an independent reader
+   with only the checkout to find the baseline, choose a task, reproduce a
+   check, and identify its evidence limit, failed approaches and approval
+   boundary. Fix gaps in the owning guide. Record what could not be checked.

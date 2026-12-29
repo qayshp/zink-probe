@@ -65,7 +65,7 @@ report revisions. Use each report for the hardware, software and test date.
 ## Reproduce without hardware or vendor files
 
 From the repository root in an activated Python 3.11+ environment with
-`python -m pip install -e '.[images]'`, run the relevant checks.
+`python -m pip install -e ".[images,dev]"`, run the relevant checks.
 
 ```sh
 python -m unittest discover -s experiments/firmware
@@ -99,7 +99,11 @@ that a sheet emerged.
 
 **What was consolidated on 2026-12-29.** The tracked [charts](experiments/calibration/README.md),
 [image examples](examples/image-preparation/README.md), [firmware analyzers](experiments/firmware/)
-and platform reports already covered the main results. Earlier geometry and
+and platform reports already covered the main results. The two original
+[Windows synthetic JPEGs](examples/windows-print-queue/README.md) now accompany
+their PNG previews. Other intermediate exports can be recreated from the
+[quality experiment](experiments/jpeg-quality/README.md) and
+[Apple test fixtures](ios/PHOTO_PREPARATION.md). Earlier geometry and
 emulation drafts were superseded by those analyzers. Machine-specific pairing,
 sleep, queue restart and capture scripts can change real systems. Keep the
 [Windows](experiments/windows-adapter/README.md), [Mac activation](MACOS_PRINT_QUEUE.md#on-demand-capture-verification)

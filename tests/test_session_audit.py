@@ -1,12 +1,16 @@
 """Synthetic diagnostic archives. Never open a connection."""
 
 import json
+import runpy
 import sys
+from pathlib import Path
 
 import pytest
 
-from experiments.audit_session import audit, main
 from zink_probe.protocol import ProtocolError, encode_rfcomm
+
+SCRIPT = runpy.run_path(str(Path(__file__).parents[1] / "experiments/audit_session.py"))
+audit, main = SCRIPT["audit"], SCRIPT["main"]
 
 
 def frame(data, transport="ble", *, rx=False):

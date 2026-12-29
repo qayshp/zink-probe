@@ -18,6 +18,13 @@ fixed portrait-shaped printer payload.
 | Portrait document | Landscape document on the same paper |
 | --- | --- |
 | ![Captured portrait page](portrait.png) | ![Captured landscape page](landscape-on-paper.png) |
+| [Original synthetic JPEG, 35,185 bytes](portrait.jpg) | [Original synthetic JPEG, 35,078 bytes](landscape-on-paper.jpg) |
+
+Recovered from the archived **capture** jobs on 2026-12-29. Each JPEG matched
+its private preparation manifest's SHA-256 and decoded to the exact RGB pixels
+of the corresponding public PNG with Pillow 13.0.0. Both have only a JFIF
+application marker and no EXIF. The actual photograph in the
+[physical print report](FIRST_PRINT.md) remains private.
 
 [`Validate-CaptureQueue.ps1`](../../native/Validate-CaptureQueue.ps1) generated
 these synthetic pages through the Windows spooler. It also submitted a two-page

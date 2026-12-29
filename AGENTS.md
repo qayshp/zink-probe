@@ -18,16 +18,20 @@ Read only the relevant [roadmap](DRIVER_ROADMAP.md) issue or
   Keep private identity, captures, photos, credentials and vendor binaries out of Git.
 - From the root in a fresh Python 3.11+ environment, install
   `python -m pip install ".[images,dev]"`, then run `python -m pytest -q`.
+  See the [paperless baseline](CONTRIBUTING.md#paperless-baseline) for a simulated job.
   Follow the [task checks](CONTRIBUTING.md#choose-one-path) for lint, simulation,
   native and iOS work. Report skipped checks and evidence limits.
 
 ## Definition of done
 
-In the same change or pull request, update the affected guide, decision or
-experiment alongside the work. Put significant verification and remaining
-gaps in [status](STATUS.md) with date, source revision, method and evidence.
-Link the issue for the next acceptance check. Change the roadmap when direction
-or dependencies change. Preserve older findings with corrections and point
-to the newer result. Keep operational instructions reproducible without chat,
-local paths or a particular assistant. Routine changes need only the relevant
-updates. For a milestone, use the [review procedure](CONTRIBUTING.md#milestone-review).
+Update the affected guide, rationale or experiment in the same change or PR.
+For significant work, leave [status](STATUS.md) with date, revision, method,
+evidence, limits and the next acceptance check. Distinguish source, release
+and [actual installations](STATUS.md#installed-and-scheduled-state), including
+triggers and unknowns. Update the roadmap for agreed direction or dependencies.
+Preserve superseded findings with links to corrections. Keep reusable analysis
+and synthetic tests in Git, [private inputs](RESEARCH.md#offline-evidence-checks)
+outside it. Review public metadata, logs and artifacts before sharing.
+Use relative links and portable commands that need no chat history or specific
+assistant. Routine changes need only relevant updates. At milestones use the
+[review procedure](CONTRIBUTING.md#milestone-review).

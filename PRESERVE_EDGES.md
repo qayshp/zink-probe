@@ -2,7 +2,7 @@
 
 Updated 2026-10-26. This is an opt-in image-placement policy for the Select. The
 default **Borderless fill** path and its historical JPEG bytes are unchanged.
-The second queue is now installed on Surface **in capture mode only**, with
+The second queue was installed on Surface **in capture mode only**, with
 actual Windows spooler validation. No printer connection, settings change or
 physical print was made for this feature.
 
@@ -91,7 +91,7 @@ extra margin is applied after the application's preview; safe-area guides are
 provided in our offline HTML/PNG previews, not injected into Windows' native
 print dialog. Inspect a capture result to preview that exact application route.
 
-The second queue is now installed on Surface as **HP Sprocket Select (Preserve
+The second queue was installed on Surface as **HP Sprocket Select (Preserve
 edges) (capture)**. The [installation report and actual captured previews](examples/windows-preserve-edges/README.md)
 record successful portrait/landscape jobs, two-page rejection, and unchanged
 original borderless runtime/journal. The [Windows guide](WINDOWS_PRINT_QUEUE.md)

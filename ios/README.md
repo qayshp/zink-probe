@@ -554,13 +554,13 @@ belongs solely to the extension and is separate from the simulation database.
 
 See [native adapter tests and storage policy](accessory-tests/README.md) for the
 complete command allowlist, interruption tests, ownership choice and physical
-verification boundaries. Build 13 is installed, and the user physically verified the
+verification boundaries. With Build 13 installed, the user physically verified the
 full Share preflight: both streams opened; firmware G1L1FA2105AR, battery 100%,
 idle/empty/error-free, maximum 1000, setup byte 33, name limit 16, pages 13 and
 calibration cycles 2. TX=86 and RX=469 application bytes. No print was sent.
 The user also confirmed saving the bound draft and verifying its JPEG in Saved
 printer drafts on the phone. Physical lifecycle fault checks and reopening after
-extension termination remain separate. Native submission remains unavailable.
+extension termination remain separate. Native submission was unavailable in Build 13.
 
 ## Build 14: explicitly confirmed one-photo submission
 

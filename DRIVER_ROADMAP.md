@@ -8,6 +8,14 @@ as well as the original problem. Several tickets now need validation of code
 already present. Check [pull requests](https://github.com/qayshp/zink-probe/pulls)
 before starting a parallel implementation.
 
+For the current [desktop handoff](STATUS.md#resume-here), the next paperless
+milestone is a hosted staging rehearsal. The [archive checks](RESEARCH.md#offline-evidence-checks)
+can be maintained independently. Leave the live queues on manual upgrades
+until a separate decision covers keeping active and uncertain jobs intact
+across interruption, service reload and rollback. There is no agreed date for
+a stable release, signing or notarization. [RC2 evidence](DESKTOP_RELEASE_VALIDATION.md#rc2-validation)
+applies to the unsigned prerelease.
+
 ## Before broader use
 
 The immediate goals are reliable first use and accurate job status. The
