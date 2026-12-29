@@ -59,8 +59,10 @@ jobs:
         run: python -m pytest -q
       - name: Test earlier image research contract
         run: python -m unittest discover -s experiments/python-render -p "test_prepare.py"
-      - name: Test bounded calibration transcripts without hardware
-        run: python -m unittest discover -s experiments/calibration -p "test_*print*.py"
+      - name: Test calibration transcripts and JPEG evidence without hardware
+        run: |
+          python -m unittest discover -s experiments/calibration
+          python -m unittest discover -s ios/photo-tests/evidence/iphone-calibration
       - name: Simulate CAL-03 quality-100 4:4:4
         run: python -m zink_probe.jobs.cli experiments/jpeg-quality/q100-444-optimized.jpg --journal logs/ci-simulated.sqlite --name SELECT-CAL-03 --allow-alternative-sampling --encoder-quality 100
       - name: Prepare and preview an image offline through the installed CLI

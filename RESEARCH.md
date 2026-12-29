@@ -70,7 +70,9 @@ From the repository root in an activated Python 3.11+ environment with
 ```sh
 python -m unittest discover -s experiments/firmware
 python -m unittest discover -s experiments/python-render
-python -m unittest discover -s experiments/calibration -p 'test_*print*.py'
+python -m unittest discover -s experiments/calibration
+python -m unittest discover -s ios/photo-tests/evidence/iphone-calibration
+python -m pytest -q tests/test_session_audit.py tests/test_windows_receipt.py
 ```
 
 These check synthetic firmware math and parsers, independent rendering and
@@ -78,6 +80,34 @@ bounded print plans against local fixtures. They do not run vendor code or
 replay live traffic. Use [the Python harness](experiments/python-render/README.md)
 for pinned comparison dependencies. Avoid running historical senders or
 deleting attempt records to recreate a test.
+
+## Offline evidence checks
+
+Use the synthetic tests above first. The following tools were recovered from
+local experiments. They accept explicit local inputs and print summaries.
+Use private archive copies only. A passed check describes the supplied
+records. It cannot prove trace completeness, authorize a retry or establish
+that a sheet emerged.
+
+| Evidence | Reproduction and boundary |
+| --- | --- |
+| [Diagnostics](VALIDATION.md) and [USB power](POWER_STATE_VALIDATION.md) | `python -B experiments/audit_session.py TRACE.jsonl` reassembles outbound messages and applies the current allowlist, using recorded RX messages for read handles. It counts requests and compares available observations. A failed probe can still have allowed requests. A missing comparison is unknown. |
+| [Settings round trip](SETTINGS_RESEARCH.md) | Add `--settings-test` only for that historical log. The [same checker](experiments/audit_session.py) permits only explicitly logged sleep or LED values during their grant, and requires revocation. Check the original report separately for readback and restoration. No writes are sent. |
+| [First CAL-02 upload](experiments/calibration/FIRST_PRINT.md) | `python -B experiments/calibration/audit_cal02.py TRACE.jsonl` checks the historical RFCOMM exchange, both RX layers, exact JPEG, single copy and every acknowledgement. Compare with [public counts](experiments/calibration/package-v2/first-print-evidence.json). The pinned job and handle are specific to this session. |
+| [Windows receipt](examples/windows-print-queue/FIRST_PRINT.md#check-an-archived-receipt-offline) | Check one archived completed job against its standalone SQLite backup, manifest and frames. The public receipt alone lacks the private inputs. |
+| [iPhone export comparison](ios/photo-tests/evidence/iphone-calibration/README.md#repeat-the-comparison-offline) | Compare explicitly labelled JPEGs against the two public source PNGs. The quality setting comes from the operator. Sampling comes from the file. |
+
+**What was consolidated on 2026-12-29.** The tracked [charts](experiments/calibration/README.md),
+[image examples](examples/image-preparation/README.md), [firmware analyzers](experiments/firmware/)
+and platform reports already covered the main results. Earlier geometry and
+emulation drafts were superseded by those analyzers. Machine-specific pairing,
+sleep, queue restart and capture scripts can change real systems. Keep the
+[Windows](experiments/windows-adapter/README.md), [Mac activation](MACOS_PRINT_QUEUE.md#on-demand-capture-verification)
+and [Linux restart](examples/linux-print-queue/README.md) procedures and limits
+instead of copying those scripts. The [comparison repositories](NAMING_AND_DEVICE_FAMILIES.md)
+are independent sources. Native builds pin PAPPL and libcups in
+[CI](.github/workflows/native-queue.yml). No adjacent checkout or ignored
+directory is required for the synthetic tests.
 
 ## If a deeper reproduction needs an external artifact
 

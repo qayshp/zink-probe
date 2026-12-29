@@ -37,6 +37,25 @@ not camera-measured paper-feed or physical ejection times. The original worker's
 `physical_ejection_confirmed: false` remains untouched: the engine cannot itself
 verify ejection. The user's physical confirmation is recorded separately.
 
+## Check an archived receipt offline
+
+From the [development environment](../../CONTRIBUTING.md#paperless-baseline),
+run `python -m pytest -q tests/test_windows_receipt.py` for a synthetic example.
+To check one completed job with the [audit helper](../../experiments/windows-adapter/audit_receipt.py),
+provide private local copies of its three records and a consistent standalone
+SQLite backup. Substitute the four paths below. Never use a running queue's
+files or a database that still needs a separate write-ahead log.
+
+```sh
+python -B experiments/windows-adapter/audit_receipt.py ARCHIVE/result.json ARCHIVE/preparation.json ARCHIVE/frames.jsonl ARCHIVE/jobs.sqlite
+```
+
+The helper matches request and reply opcodes, checks the upload and its
+acknowledgements against the manifest and journal history, and verifies the
+recorded counter changes. It prints only counts and the simulation flag.
+The public summary cannot reproduce this check. Keep all four inputs private.
+A pass cannot establish physical output, and a failure never authorizes a retry.
+
 ## Cropping observation and driver consequence
 
 The Windows raster and outgoing JPEG have exactly the same 2:3 aspect ratio.
