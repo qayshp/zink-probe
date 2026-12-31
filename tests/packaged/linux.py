@@ -106,6 +106,12 @@ def capture(helper, smoke, service, version, source, count):
         "ZinkTest-" + tag,
         "-o",
         "media=58x87mm.Borderless",
+        # Ubuntu 24.04 can pass media-source=auto to the one-tray bridge,
+        # which advertises only main. Use the actual source for this job.
+        "-o",
+        "InputSlot=Main",
+        "-o",
+        "media-source=main",
         "-o",
         "print-scaling=fit",
         "-o",
@@ -203,6 +209,7 @@ def rehearse(trial, helper, smoke, layout, source):
     try:
         helper.linux.wait_for_ppd(queue)
         admin(*enable)
+        print(run("lpoptions", "-p", queue, "-l"))
         baseline, active = capture(helper, smoke, older, OLD, source, 0)
         previous = snapshot(root)
         binary = trial / "new/bridge/zink-ipp"
