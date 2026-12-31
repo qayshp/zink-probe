@@ -78,17 +78,60 @@ function Test-Generation($Bundle, $Version, $Number) {
     Assert-History
     $jobs = Join-Path $layout.data 'jobs'
     $receipts = @(Get-ZinkCaptureReceipt $layout)
-    if ($receipts.Count -ne $Number -or @(Get-ChildItem -LiteralPath $jobs -Directory).Count -ne $Number) {
-        throw "Expected $Number captures with Bluetooth closed and no other jobs."
+    $fresh = @($receipts | Where-Object { !$history.ContainsKey($_.Receipt) })
+    if ($receipts.Count -ne $Number -or $fresh.Count -ne 1 -or
+        @(Get-ChildItem -LiteralPath $jobs -Directory).Count -ne (2 * $Number - 1)) {
+        throw "Expected one new tagged Windows capture with Bluetooth closed and no other new jobs."
     }
-    $images = @(foreach ($receipt in $receipts) {
-        (Get-FileHash -LiteralPath (Join-Path $jobs "$($receipt.Job)\image.jpg")).Hash
-    })
-    if (@($images | Sort-Object -Unique).Count -ne 1) { throw 'Synthetic JPEG changed across generations.' }
+    # Windows rasterizes each PrintDocument afresh. Verify its actual pixels
+    # and receipt here, then test byte equality with a fixed IPP input below.
+    $job = Split-Path $fresh[0].Receipt -Parent
+    if ($Number -eq 1) { $baseline.job = $job }
+    @'
+import hashlib, json, sys
+from pathlib import Path
+from PIL import Image, ImageChops, ImageStat
+
+def read(folder):
+    path = Path(folder)
+    receipt = json.loads((path / 'result.json').read_bytes())
+    prep = json.loads((path / 'preparation.json').read_bytes())
+    jpeg = path / 'image.jpg'
+    digest = hashlib.sha256(jpeg.read_bytes()).hexdigest()
+    assert digest == receipt['sha256'] == prep['encoding']['sha256']
+    assert jpeg.stat().st_size == receipt['jpeg_bytes'] == prep['encoding']['bytes']
+    assert prep['geometry']['mode'] == receipt['preparation_mode'] == sys.argv[3]
+    image = Image.open(jpeg)
+    assert image.format == 'JPEG' and image.mode == 'RGB' and image.size == (768, 1152)
+    assert ImageChops.difference(image, Image.open(path / 'preview.png')).getbbox() is None
+    return image, prep, receipt
+
+ref, old, first = read(sys.argv[1])
+img, new, current = read(sys.argv[2])
+diff = ImageStat.Stat(ImageChops.difference(ref, img))
+print('Windows JPEG', current['sha256'], 'source', current['source_size'],
+      'IPP quality', current['ipp_quality'], 'mean absolute RGB differences', diff.mean)
+assert first['ipp_quality'] == current['ipp_quality'] and old['geometry'] == new['geometry']
+assert max(diff.mean) <= 3, 'Windows rendering shifted by more than 3 levels per channel on average'
+# Validate-CaptureQueue draws 40 x 60 red, lime and blue rectangles on a
+# 228 x 343 page (hundredths of an inch). Sample inside each painted region.
+left, top, right, bottom = new['geometry']['scaled_image_box']
+for channel, center in enumerate((30, 75, 120)):
+    x = round(left + center * (right - left) / 228)
+    y = round(top + 80 * (bottom - top) / 343)
+    rgb = ImageStat.Stat(img.crop((x-8, y-8, x+8, y+8))).mean
+    assert rgb[channel] >= 150 and all(rgb[channel] - rgb[i] > 75 for i in range(3) if i != channel), rgb
+'@ | & $worker -I -B - $baseline.job $job $layout.preparation_mode
+    if ($LASTEXITCODE) { throw 'Windows capture validation failed.' }
+    & $worker -I -B (Join-Path $PSScriptRoot 'direct.py') $layout.data $layout.port $layout.preparation_mode $Number
+    if ($LASTEXITCODE -or @(Get-ChildItem -LiteralPath $jobs -Directory).Count -ne (2 * $Number)) {
+        throw 'Expected exactly one new deterministic IPP capture.'
+    }
+    Assert-History
     foreach ($file in Get-ChildItem -LiteralPath $jobs -File -Recurse) {
         $history[$file.FullName] = (Get-FileHash -LiteralPath $file.FullName).Hash
     }
-    Write-Host "$mode capture $Number, worker $installed, JPEG SHA256 $($images[0]), Bluetooth closed."
+    Write-Host "$mode capture pair $Number, worker $installed, Bluetooth closed."
 }
 
 Assert-CleanHost
@@ -102,6 +145,7 @@ foreach ($mode in 'PreserveEdges','Fill') {
     try {
         $config = Join-Path $layout.data 'config.json'
         $history = @{}
+        $baseline = @{}
         $history[$config] = (Get-FileHash -LiteralPath $config).Hash
         $original = Get-BridgeAction
         Test-Generation $old '0.1.0rc2' 1

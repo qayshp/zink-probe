@@ -37,11 +37,10 @@ def pid(unit):
 
 
 def capture(helper, smoke, service, version, source, count):
-    """Verify the loaded binary, worker, configuration and destination before lp."""
+    """Verify the loaded binary, worker, configuration and destination before IPP."""
     root, unit = service.root, service.unit
     assert helper.inspect(root, unit, service.layout) == service
     assert helper.worker_version(service.python) == version
-    _, queue, _ = service.template()
     # Type=simple returns before a resident bridge necessarily starts listening.
     # Retry the capability query only. A socket unit wakes on this first query.
     deadline = time.monotonic() + 15
@@ -62,12 +61,41 @@ def capture(helper, smoke, service, version, source, count):
     assert argv[6] == str(service.port).encode()
     assert (b"--on-demand" in argv) == service.on_demand
 
-    # The full Linux validator deliberately leaves a rejected two-page raster.
-    # Here we need an idle installation with only completed one-page captures.
+    # Exercise the packaged worker directly over IPP. CUPS registration and
+    # idle state are checked by inspect(). Distribution-specific PDF filters
+    # are a separate test, and lpstat "completed" includes aborted jobs.
     jobs = root / "jobs"
     initial = set(jobs.iterdir())
-    assert len(initial) == count
-    title = "ZinkCapture-" + uuid4().hex
+    assert len(initial) == 2 * count
+    tag = uuid4().hex
+    attrs = smoke.attribute(0x49, "document-format", "image/jpeg")
+    attrs += smoke.attribute(0x42, "job-name", "ZinkCapture-" + tag)
+    status, values = smoke.exchange(
+        service.port,
+        2,
+        attrs=attrs,
+        job_attrs=smoke.attribute(0x23, "print-quality", 5),
+        payload=source.read_bytes(),
+    )
+    assert status < 0x100, (status, values)
+    request = int.from_bytes(values["job-id"][0], "big")
+    state = smoke.wait_job(service.port, request)
+    assert state == 9, (version, request, state)
+    added = set(jobs.iterdir()) - initial
+    assert len(added) == 1, (version, request, added)
+    (job,) = added
+    receipt = json.loads((job / "result.json").read_bytes())
+    assert receipt["state"] == "captured" and receipt["bluetooth_opened"] is False
+    assert receipt["preparation_mode"] == service.layout
+    assert receipt["capture_tag"] == tag and receipt["ipp_quality"] == 5
+    assert not list(root.rglob("frames.jsonl"))
+    assert helper.inspect(root, unit, service.layout) == service
+    digest = hashlib.sha256((job / "image.jpg").read_bytes()).hexdigest()
+    print(service.layout, version, request, "Bluetooth closed, JPEG SHA-256", digest)
+    # Check the distinct system spooler path as well. lpstat completed can
+    # include aborted jobs, so require CUPS state 9 plus a new worker receipt.
+    _, queue, _ = service.template()
+    prior = set(jobs.iterdir())
     request = run(
         "lp",
         "-d",
@@ -75,7 +103,7 @@ def capture(helper, smoke, service, version, source, count):
         "-n",
         "1",
         "-t",
-        title,
+        "ZinkTest-" + tag,
         "-o",
         "media=58x87mm.Borderless",
         "-o",
@@ -84,23 +112,41 @@ def capture(helper, smoke, service, version, source, count):
         "print-quality=5",
         "-o",
         "print-color-mode=color",
-        source,
+        "-o",
+        "orientation-requested=3",
+        source.with_suffix(".pdf"),
     )
-    deadline = time.monotonic() + 60
-    while run("lpstat", "-W", "not-completed", "-o", queue):
-        if time.monotonic() > deadline:
-            raise TimeoutError(request)
+    job_id = int(request.split()[3].rsplit("-", 1)[1])
+    deadline = time.monotonic() + 65
+    while True:
+        status, values = smoke.exchange(
+            631,
+            9,
+            resource=f"/printers/{queue}",
+            attrs=smoke.attribute(0x21, "job-id", job_id)
+            + smoke.attribute(0x44, "requested-attributes", "job-state"),
+        )
+        assert status < 0x100, (request, status)
+        state = int.from_bytes(values["job-state"][0], "big")
+        if state >= 7 or time.monotonic() > deadline:
+            break
         time.sleep(0.25)
-    assert request.split()[3] in run("lpstat", "-W", "completed", "-o", queue).split()
-    (job,) = set(jobs.iterdir()) - initial
-    receipt = json.loads((job / "result.json").read_bytes())
-    assert receipt["state"] == "captured" and receipt["bluetooth_opened"] is False
-    assert receipt["preparation_mode"] == service.layout
-    assert not list(root.rglob("frames.jsonl"))
+    assert state == 9, (request, state)
+    (pdf_job,) = set(jobs.iterdir()) - prior
+    report = json.loads((pdf_job / "result.json").read_bytes())
+    assert report["state"] == "captured" and report["bluetooth_opened"] is False
+    assert report["preparation_mode"] == service.layout
     assert helper.inspect(root, unit, service.layout) == service
-    digest = hashlib.sha256((job / "image.jpg").read_bytes()).hexdigest()
-    print(service.layout, version, request, "Bluetooth closed, JPEG SHA-256", digest)
-    return digest, process
+    pdf_hash = hashlib.sha256((pdf_job / "image.jpg").read_bytes()).hexdigest()
+    assert pdf_hash == report["sha256"]
+    print(
+        service.layout,
+        version,
+        request,
+        "CUPS completed, Bluetooth closed, JPEG SHA-256",
+        pdf_hash,
+    )
+    return (digest, pdf_hash), process
 
 
 def rehearse(trial, helper, smoke, layout, source):
@@ -202,8 +248,21 @@ def rehearse(trial, helper, smoke, layout, source):
             active = current
             assert previous.items() <= snapshot(root).items()
             previous = snapshot(root)
-        assert len(list((root / "jobs").iterdir())) == 3
+        assert len(list((root / "jobs").iterdir())) == 6
         print(layout, "RC2 to RC3 to RC2 verified, all earlier job files preserved")
+    except Exception:
+        subprocess.run(["lpstat", "-l", "-p", queue], timeout=10)
+        subprocess.run(
+            ["sudo", "-n", "tail", "-100", "/var/log/cups/error_log"], timeout=10
+        )
+        log = root / "bridge.log"
+        if log.is_file():
+            print(log.read_text(errors="replace")[-4096:])
+        subprocess.run(
+            ["journalctl", "--user", "-u", unit.name, "-n", "20", "--no-pager"],
+            timeout=15,
+        )
+        raise
     finally:
         assert run("lpstat", "-v", queue) == f"device for {queue}: {uri}"
         admin(register[0], "-x", queue)
@@ -234,10 +293,11 @@ def main():
 
     before = run("lpstat", "-e")
     default = run("lpstat", "-d")
-    source = trial / "control.pdf"
-    Image.new("RGB", (768, 1152), (20, 90, 180)).save(
-        source, resolution=768 * 25.4 / 58, quality=100
-    )
+    source = trial / "control.jpg"
+    image = Image.new("RGB", (768, 1152), (20, 90, 180))
+    image.paste((220, 80, 20), (38, 52, 460, 400))
+    image.save(source, quality=100)
+    image.save(source.with_suffix(".pdf"), resolution=768 * 25.4 / 58, quality=100)
     for layout in ("fill", "preserve-edges"):
         rehearse(trial, helper, smoke, layout, source)
     assert run("lpstat", "-e") == before and run("lpstat", "-d") == default

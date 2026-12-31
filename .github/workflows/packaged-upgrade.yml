@@ -45,6 +45,7 @@ jobs:
           sudo apt-get install -y cups cups-client cups-filters dbus-user-session libjpeg-turbo8 libpng16-16t64 libssl3t64
           sudo systemctl start cups "user@$(id -u).service"
           umask 077
+          stat -L "$(command -v python)"
           python -m venv --copies "$ZINK_TRIAL/worker"
           worker="$ZINK_TRIAL/worker/bin/python"
           "$worker" -m pip install "$ZINK_TRIAL/old/zink_probe-0.1.0rc2-py3-none-any.whl[images]"

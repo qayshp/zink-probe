@@ -22,8 +22,11 @@ no printer hardware. Never point them at a personal installation.
 Each layout must capture the same control on RC2, on RC3 after reload and
 on RC2 after restoring the backup. Check the installed version, active
 listener, retained port, configuration and older job files. Repeating the
-upgrade must recognize the staged runtime. The three JPEGs within each
-layout must match, Bluetooth must stay closed and temporary registrations
-must be removed. The tests call the upgrade helpers explicitly. Daily
+upgrade must recognize the staged runtime. Each layout must produce identical output JPEGs
+for the same direct IPP input at all three stages. Linux also compares three
+PDF captures through CUPS. Windows redraws a PrintDocument on each call.
+Check its swatches, geometry, preview and receipt, and reject a mean absolute
+difference above three levels in any RGB channel versus the RC2 baseline.
+Bluetooth must stay closed and temporary registrations must be removed. The tests call the upgrade helpers explicitly. Daily
 scheduling, release discovery, a fresh login and physical printing are
 separate checks.
