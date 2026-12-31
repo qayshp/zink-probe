@@ -1,0 +1,66 @@
+name: Packaged capture round trip
+on:
+  push:
+    branches: ['validation/desktop-rc3']
+    paths: ['.github/workflows/packaged-upgrade.yml', 'tests/packaged/**']
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  capture:
+    name: RC2 to RC3 and back on ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.14'
+      - name: Fetch and verify both package sets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ZINK_TRIAL: ${{ runner.temp }}/zink-rc3
+        run: python tests/packaged/download.py
+      - name: Verify Windows upgrade, restored action and capture
+        if: runner.os == 'Windows'
+        shell: powershell
+        env:
+          ZINK_TRIAL: ${{ runner.temp }}/zink-rc3
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: ./tests/packaged/windows.ps1
+      - name: Prepare Linux spooler and published RC2 worker
+        if: runner.os == 'Linux'
+        env:
+          ZINK_TRIAL: ${{ runner.temp }}/zink-rc3
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cups cups-client cups-filters dbus-user-session libjpeg-turbo8 libpng16-16t64 libssl3t64
+          sudo systemctl start cups "user@$(id -u).service"
+          umask 077
+          python -m venv --copies "$ZINK_TRIAL/worker"
+          worker="$ZINK_TRIAL/worker/bin/python"
+          "$worker" -m pip install "$ZINK_TRIAL/old/zink_probe-0.1.0rc2-py3-none-any.whl[images]"
+          "$worker" -I -c 'from zink_probe.update_cli import reserve_queue_environment; reserve_queue_environment()'
+      - name: Verify Linux upgrade, restored units and capture
+        if: runner.os == 'Linux'
+        env:
+          ZINK_TRIAL: ${{ runner.temp }}/zink-rc3
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+          CUPS_SERVER: /run/cups/cups.sock
+          LC_ALL: C
+        run: |
+          umask 077
+          export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+          export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
+          if [[ -n "${LD_LIBRARY_PATH:-}" ]]; then
+            systemctl --user import-environment LD_LIBRARY_PATH
+          fi
+          "$ZINK_TRIAL/worker/bin/python" -I -B -u tests/packaged/linux.py

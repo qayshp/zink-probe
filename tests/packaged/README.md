@@ -1,0 +1,29 @@
+# Desktop RC3 package rehearsal
+
+The [hosted test](../../.github/workflows/packaged-upgrade.yml) runs on pushes
+affecting this test or its workflow on `validation/desktop-rc3`. It does not
+build the driver or create a release. The [input pins](download.py) select
+the [published RC2](https://github.com/qayshp/zink-probe/releases/tag/v0.1.0rc2)
+and [reviewed RC3 staging run](https://github.com/qayshp/zink-probe/actions/runs/52645181144)
+at `efef7c2`. The archived artifact expires January 29, 2027 UTC. A different
+candidate requires independent review of the source, input run, artifact
+digest and manifest hashes before changing the pins.
+
+Use empty GitHub-hosted runners only. These tests create and remove real
+capture queues. They require fresh system services, an unused account and
+no printer hardware. Never point them at a personal installation.
+
+- [Windows](windows.ps1) uses the bundled installers, native runtime,
+  Task Scheduler, spooler, capture validator and saved previous action.
+- [Ubuntu x64 and ARM64](linux.py) use the packaged wheel and bridge, user
+  systemd, CUPS and saved previous service definition. Borderless is
+  resident. Preserve edges uses socket activation.
+
+Each layout must capture the same control on RC2, on RC3 after reload and
+on RC2 after restoring the backup. Check the installed version, active
+listener, retained port, configuration and older job files. Repeating the
+upgrade must recognize the staged runtime. The three JPEGs within each
+layout must match, Bluetooth must stay closed and temporary registrations
+must be removed. The tests call the upgrade helpers explicitly. Daily
+scheduling, release discovery, a fresh login and physical printing are
+separate checks.
