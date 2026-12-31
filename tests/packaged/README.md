@@ -17,7 +17,12 @@ no printer hardware. Never point them at a personal installation.
   Task Scheduler, spooler, capture validator and saved previous action.
 - [Ubuntu x64 and ARM64](linux.py) use the packaged wheel and bridge, user
   systemd, CUPS and saved previous service definition. Borderless is
-  resident. Preserve edges uses socket activation.
+  resident. Preserve edges uses socket activation. The worker uses Ubuntu's
+  system Python in a private environment. An interpreter with mode 0777
+  from the hosted tool cache correctly failed the upgrade check. For PDF
+  jobs request the declared main tray with `-o InputSlot=Main -o media-source=main`.
+  Ubuntu CUPS 2.4.7 otherwise sent `media-source=auto` on both architectures
+  and RC2 rejected the job before creating a receipt.
 
 Each layout must capture the same control on RC2, on RC3 after reload and
 on RC2 after restoring the backup. Check the installed version, active

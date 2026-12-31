@@ -42,11 +42,13 @@ jobs:
           ZINK_TRIAL: ${{ runner.temp }}/zink-rc3
         run: |
           sudo apt-get update
-          sudo apt-get install -y cups cups-client cups-filters dbus-user-session libjpeg-turbo8 libpng16-16t64 libssl3t64
+          sudo apt-get install -y cups cups-client cups-filters python3-venv dbus-user-session libjpeg-turbo8 libpng16-16t64 libssl3t64
           sudo systemctl start cups "user@$(id -u).service"
           umask 077
-          stat -L "$(command -v python)"
-          python -m venv --copies "$ZINK_TRIAL/worker"
+          # The hosted tool cache can mark Python 0777. The release correctly
+          # rejects a worker linked to a group/world-writable interpreter.
+          stat -L /usr/bin/python3
+          /usr/bin/python3 -m venv "$ZINK_TRIAL/worker"
           worker="$ZINK_TRIAL/worker/bin/python"
           "$worker" -m pip install "$ZINK_TRIAL/old/zink_probe-0.1.0rc2-py3-none-any.whl[images]"
           "$worker" -I -c 'from zink_probe.update_cli import reserve_queue_environment; reserve_queue_environment()'
@@ -61,7 +63,4 @@ jobs:
           umask 077
           export XDG_RUNTIME_DIR="/run/user/$(id -u)"
           export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
-          if [[ -n "${LD_LIBRARY_PATH:-}" ]]; then
-            systemctl --user import-environment LD_LIBRARY_PATH
-          fi
           "$ZINK_TRIAL/worker/bin/python" -I -B -u tests/packaged/linux.py
