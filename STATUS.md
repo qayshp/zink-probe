@@ -1,6 +1,26 @@
 # Select project status
 
-## Resume here
+## RC3 validation branch · 2026-12-31 UTC
+
+This branch contains [disposable package tests](tests/packaged/README.md).
+Keep the release source on main at `efef7c2` during draft review. The
+[initial stage](https://github.com/qayshp/zink-probe/actions/runs/52645181144)
+passed [36 hosted captures](https://github.com/qayshp/zink-probe/actions/runs/52929680179)
+on Windows x64 and Ubuntu 24.04 x64 and ARM64. Each layout upgraded from
+the public RC2 to RC3 and rolled back using saved task or service definitions.
+See [Mac rehearsal and staging limits](https://github.com/qayshp/zink-probe/issues/6#issuecomment-8205303710).
+
+The [draft workflow](https://github.com/qayshp/zink-probe/actions/runs/52930566426)
+rebuilt native packages at the same commit. All eleven draft downloads
+matched that run's manifest and archive. The tests now pin the draft assembly.
+Check [the latest round trip](https://github.com/qayshp/zink-probe/actions/workflows/packaged-upgrade.yml?query=branch%3Avalidation%2Fdesktop-rc3)
+and [release evidence](https://github.com/qayshp/zink-probe/issues/6) before
+continuing. Ubuntu needed explicit Main tray selection
+([#12](https://github.com/qayshp/zink-probe/issues/12)). Check that path before
+publication. No hardware or existing installations were used. Publication and
+changes to existing queues require separate authorization.
+
+## Historical main checkpoint before staging
 
 **2026-12-29 UTC.** Start on upstream `main`. [Refresh the checkout](CONTRIBUTING.md#locate-the-baseline)
 and compare with [4af13e2](https://github.com/qayshp/zink-probe/tree/4af13e2),

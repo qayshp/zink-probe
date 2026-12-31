@@ -36,6 +36,40 @@ def pid(unit):
     return int(systemctl("show", unit.name, "--property=MainPID", "--value"))
 
 
+def check_sources(smoke, service, version):
+    """Isolate the Ubuntu tray discrepancy with Validate-Job, without a page."""
+    attr = smoke.attribute
+    # Match a borderless 58 by 87 mm media-col, changing only the source.
+    media = (
+        attr(0x34, "media-col", b"")
+        + attr(0x4A, "", "media-size")
+        + attr(0x34, "", b"")
+        + attr(0x4A, "", "x-dimension")
+        + attr(0x21, "", 5800)
+        + attr(0x4A, "", "y-dimension")
+        + attr(0x21, "", 8700)
+        + attr(0x37, "", b"")
+    )
+    for edge in ("bottom", "left", "right", "top"):
+        media += attr(0x4A, "", f"media-{edge}-margin") + attr(0x21, "", 0)
+    results = {}
+    for tray in ("main", "auto"):
+        status, _ = smoke.exchange(
+            service.port,
+            4,
+            attrs=attr(0x49, "document-format", "image/urf")
+            + attr(0x22, "ipp-attribute-fidelity", b"\x01"),
+            job_attrs=media
+            + attr(0x4A, "", "media-source")
+            + attr(0x44, "", tray)
+            + attr(0x37, "", b""),
+        )
+        results[tray] = status
+    print(service.layout, version, "Validate-Job", results)
+    assert results["main"] == 0, results
+    return results
+
+
 def capture(helper, smoke, service, version, source, count):
     """Verify the loaded binary, worker, configuration and destination before IPP."""
     root, unit = service.root, service.unit
@@ -67,6 +101,7 @@ def capture(helper, smoke, service, version, source, count):
     jobs = root / "jobs"
     initial = set(jobs.iterdir())
     assert len(initial) == 2 * count
+    trays = check_sources(smoke, service, version)
     tag = uuid4().hex
     attrs = smoke.attribute(0x49, "document-format", "image/jpeg")
     attrs += smoke.attribute(0x42, "job-name", "ZinkCapture-" + tag)
@@ -107,7 +142,7 @@ def capture(helper, smoke, service, version, source, count):
         "-o",
         "media=58x87mm.Borderless",
         # Ubuntu 24.04 can pass media-source=auto to the one-tray bridge,
-        # which advertises only main. Use the actual source for this job.
+        # whose driver declares only main. PAPPL also advertises auto.
         "-o",
         "InputSlot=Main",
         "-o",
@@ -152,7 +187,7 @@ def capture(helper, smoke, service, version, source, count):
         "CUPS completed, Bluetooth closed, JPEG SHA-256",
         pdf_hash,
     )
-    return (digest, pdf_hash), process
+    return (digest, pdf_hash, trays), process
 
 
 def rehearse(trial, helper, smoke, layout, source):

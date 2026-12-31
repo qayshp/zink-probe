@@ -60,7 +60,9 @@ function Test-Generation($Bundle, $Version, $Number) {
     $action = Get-BridgeAction
     $bin = Split-Path $action.Execute -Parent
     $worker = Join-Path (Split-Path $bin -Parent) 'venv\Scripts\python.exe'
-    if (!$action.Arguments.StartsWith('"' + $worker + '" ') -or !(Get-ZinkListener $layout $action.Execute)) {
+    $process = Get-ZinkListener $layout $action.Execute
+    if (!$action.Arguments.StartsWith('"' + $worker + '" ') -or !$process -or
+        !$process.CommandLine.EndsWith(' ' + $action.Arguments)) {
         throw 'Listener or worker does not match the selected generation.'
     }
     $installed = & $worker -I -B -c "from importlib.metadata import version; print(version('zink-probe'))"
